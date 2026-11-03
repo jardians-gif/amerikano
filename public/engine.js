@@ -152,17 +152,39 @@ const allowJIsle=S=>!!S.cfg.jokerIsle||S.handIdx>=4;
 const canMeldNow=S=>S.turnsTaken>=S.players.length;
 const canLayNew=(S,p)=>!isFinal(S)&&p.opened&&S.turnsTaken>p.openedAt;
 const isAI=p=>p.bot||p.takeover;
+const START_CHIPS=50, PENALTY=20;
+const claimMs=S=>(S.cfg.claimSec??5)*1000;
 function log(S,t){S.log.unshift(t); if(S.log.length>60) S.log.length=60;}
 
+/* Yerdeki perdeki jokerin yerine geçebilecek kart: jokerin sırası, yoksa -1 */
+function canSwap(m,card){
+  if(!card||card.j) return -1;
+  if(m.type==='run'){ if(card.s!==m.suit) return -1; return m.items.findIndex(it=>it.c.j&&(it.r===card.r||(card.r===1&&it.r===14))); }
+  if(card.r!==m.rank) return -1;
+  if(m.items.some(it=>!it.c.j&&it.c.s===card.s)) return -1;
+  return m.items.findIndex(it=>it.c.j);
+}
+/* Kart yerdeki bir pere işlenebiliyor mu (jokerle değiştirme dahil) */
+function isIslek(S,card){
+  if(isFinal(S)) return false;
+  if(card.j&&!allowJIsle(S)) return false;
+  return S.melds.some(m=>tryAdd(m,card)||canSwap(m,card)>=0);
+}
+function penalize(S,pi,why){
+  const p=S.players[pi]; S.pen[pi]=(S.pen[pi]||0)+PENALTY;
+  if(p.chips>0){ p.chips--; S.kasa++; log(S,`${why} ${p.name}: ${PENALTY} ceza puanı, 1 çip kasaya.`); }
+  else log(S,`${why} ${p.name}: ${PENALTY} ceza puanı (çipi kalmadı).`);
+}
+
 function newGame(cfg,players){
-  const S={cfg,players:players.map(p=>({name:p.name,token:p.token||null,bot:!!p.bot,takeover:false,scores:[],hand:[],opened:false,openedAt:-1})),
-    handIdx:cfg.startHand||0,firstHand:cfg.startHand||0,log:[],melds:[],stock:[],discard:[],meldSeq:1,gameOver:false,seq:0};
+  const S={cfg,players:players.map(p=>({name:p.name,token:p.token||null,bot:!!p.bot,takeover:false,scores:[],hand:[],opened:false,openedAt:-1,chips:START_CHIPS})),
+    handIdx:cfg.startHand||0,firstHand:cfg.startHand||0,log:[],melds:[],stock:[],discard:[],meldSeq:1,gameOver:false,kasa:0,claim:null,pen:[],final:null};
   startHand(S); return S;
 }
 function startHand(S){
   const deck=buildDeck(S.cfg.decks,S.cfg.jokers);
   for(const p of S.players){p.hand=deck.splice(0,S.cfg.handSize);p.opened=false;p.openedAt=-1;}
-  S.discard=[deck.pop()]; S.stock=deck; S.melds=[]; S.turnsTaken=0;
+  S.discard=[deck.pop()]; S.stock=deck; S.melds=[]; S.turnsTaken=0; S.claim=null; S.pen=S.players.map(()=>0);
   S.cur=S.handIdx%S.players.length; S.phase='draw'; S.takenId=null; S.result=null;
   log(S,`El ${S.handIdx+1} başladı: ${task(S).name}. İlk sıra ${S.players[S.cur].name}.`);
 }
@@ -179,16 +201,71 @@ function pushMeld(S,pi,a){
 function endTurn(S){S.turnsTaken++; S.cur=(S.cur+1)%S.players.length; S.phase='draw'; S.takenId=null;}
 function endHand(S,winner,lastCard){
   const dbl=winner!=null&&!!(lastCard&&lastCard.j);
-  const rows=S.players.map((p,i)=>{const base=sumPts(p.hand); const v=i===winner?0:base*(dbl?2:1); p.scores.push(v); return {i,hand:p.hand.slice(),base,v};});
+  S.claim=null;
+  const rows=S.players.map((p,i)=>{const base=sumPts(p.hand); const pen=S.pen[i]||0; const v=(i===winner?0:base*(dbl?2:1))+pen; p.scores.push(v); return {i,hand:p.hand.slice(),base,pen,v,chip:0};});
+  if(winner!=null){
+    let got=0;
+    for(const r of rows){ if(r.i===winner) continue; const p=S.players[r.i]; if(p.chips>0){p.chips--; r.chip=-1; got++;} }
+    S.players[winner].chips+=got; rows[winner].chip=got;
+  }
   S.phase='over'; S.result={winner,dbl,rows,handIdx:S.handIdx};
-  if(S.handIdx>=10) S.gameOver=true;
-  log(S,winner==null?'Deste tükendi, el kazanansız bitti.':`${S.players[winner].name} eli bitirdi${dbl?' (jokerle! cezalar 2 katı)':''}.`);
+  log(S,winner==null?'Deste tükendi, el kazanansız bitti.':`${S.players[winner].name} eli bitirdi${dbl?' (jokerle! cezalar 2 katı)':''} ve kaybedenlerden 1'er çip aldı.`);
+  if(S.handIdx>=10){
+    S.gameOver=true;
+    const totals=S.players.map(p=>p.scores.reduce((a,b)=>a+b,0)); const best=Math.min(...totals);
+    const winners=totals.map((t,i)=>t===best?i:-1).filter(i=>i>=0);
+    const share=Math.floor(S.kasa/winners.length), rest=S.kasa-share*winners.length;
+    winners.forEach((i,k)=>{S.players[i].chips+=share+(k===0?rest:0);});
+    S.final={winners,kasa:S.kasa};
+    if(S.kasa) log(S,`Kasadaki ${S.kasa} çip oyunun kazananına verildi: ${winners.map(i=>S.players[i].name).join(', ')}.`);
+    S.kasa=0;
+  }
 }
 function nextHand(S){ if(S.phase!=='over'||S.gameOver) return; S.handIdx++; startHand(S); }
+
+/* ---------- Yerdeki kartı sırası gelmeden alma (5 sn pencere) ----------
+   Öncelik oyun yönündedir: sıradaki oyuncu (bedava, kendi çekişi olarak), sonra diğerleri (1 çip). */
+function claimOrder(S){ const c=S.claim, n=S.players.length, o=[]; if(!c) return o; for(let k=1;k<n;k++) o.push((c.from+k)%n); return o; }
+function award(S,pi){
+  const c=S.claim; S.claim=null;
+  const top=S.discard[S.discard.length-1]; if(!top||top.id!==c.cardId) return;
+  const p=S.players[pi];
+  if(pi===S.cur){
+    if(S.phase!=='draw') return;
+    S.discard.pop(); p.hand.push(top); S.phase='play'; S.takenId=top.id;
+    log(S,`${p.name} yerden ${cardName(top)} aldı.`); return;
+  }
+  if(p.chips<1) return;
+  S.discard.pop(); p.hand.push(top); p.chips--; S.kasa++;
+  log(S,`${p.name} 1 çip karşılığında yerden ${cardName(top)} aldı.`);
+}
+function resolveClaim(S,now=Date.now()){
+  const c=S.claim; if(!c) return false;
+  for(const pi of claimOrder(S)){
+    const d=c.dec[pi];
+    if(d==='take'){ award(S,pi); return true; }
+    if(d==='pass') continue;
+    if(now>=c.until) continue;   // süre doldu: pas sayılır
+    return false;                // öncelikli oyuncunun kararı bekleniyor
+  }
+  S.claim=null; return true;
+}
+function claimAct(S,pi,take){
+  const c=S.claim; if(!c||S.phase==='over') return {err:'Şu an alınabilecek kart yok.'};
+  if(pi===c.from) return {err:'Kendi attığın kartı alamazsın.'};
+  if(pi===S.cur) return take?act(S,pi,{type:'take'}):(c.dec[pi]='pass',resolveClaim(S),{ok:true});
+  if(c.dec[pi]!==undefined) return {err:'Kararını zaten verdin.'};
+  const p=S.players[pi];
+  if(take&&p.chips<1) return {err:'Kart almak için çipin yok.'};
+  c.dec[pi]=take?'take':'pass';
+  if(take) log(S,`${p.name} yerdeki kartı istiyor.`);
+  resolveClaim(S); return {ok:true};
+}
 
 /* İnsan ve bot ortak eylemleri. Sonuç: {ok:true} ya da {err:'...'} */
 function act(S,pi,a){
   if(S.phase==='over') return {err:'El bitti.'};
+  if(a.type==='claim') return claimAct(S,pi,!!a.take);
   if(S.cur!==pi) return {err:'Sıra sende değil.'};
   const p=S.players[pi];
   const fail=err=>({err});
@@ -207,10 +284,13 @@ function act(S,pi,a){
         endHand(S,null,null); return {ok:true};
       }
       p.hand.push(S.stock.pop()); S.phase='play'; S.takenId=null;
-      log(S,`${p.name} desteden çekti.`); return {ok:true};
+      log(S,`${p.name} desteden çekti.`);
+      if(S.claim){ S.claim.dec[pi]='pass'; resolveClaim(S); }
+      return {ok:true};
     }
     case 'take': {
       if(S.phase!=='draw') return fail('Zaten kart çektin.');
+      if(S.claim){ S.claim.dec[pi]='take'; resolveClaim(S); return {ok:true}; }
       const c=S.discard.pop(); if(!c) return fail('Yerde kart yok.');
       p.hand.push(c); S.phase='play'; S.takenId=c.id;
       log(S,`${p.name} yerden ${cardName(c)} aldı.`); return {ok:true};
@@ -224,6 +304,7 @@ function act(S,pi,a){
       if(isFinal(S)){
         const left=p.hand.length-all.length;
         if(left>1) return fail(`Finalde elden bitmen gerek: en fazla 1 kart (atacağın) kalabilir. Şu an ${left} kart dışarıda.`);
+        if(S.claim) return fail('Diğer oyuncuların yerdeki kart için kararı bekleniyor.');
         const an=groups.map(g=>asAny(g)); if(an.some(x=>!x)) return fail('Geçersiz grup var.');
         const rest=p.hand.filter(c=>!all.includes(c.id));
         if(rest.length===1&&rest[0].id===S.takenId) return fail('Yerden aldığın kartı atarak bitemezsin.');
@@ -271,13 +352,32 @@ function act(S,pi,a){
       if(!p.hand.length) endHand(S,pi,card);
       return {ok:true};
     }
+    case 'swap': {
+      if(S.phase!=='play') return fail('Önce kart çek.');
+      if(!p.opened||isFinal(S)) return fail('Jokeri almak için önce görevi yapıp yere açmalısın.');
+      const card=p.hand.find(c=>c.id===a.cardId); const m=S.melds.find(x=>x.id===a.meldId);
+      if(!card||!m) return fail('Kart ya da per bulunamadı.');
+      const idx=canSwap(m,card); if(idx<0) return fail(`${cardName(card)} bu perdeki jokerin yerine geçemez.`);
+      const jk=m.items[idx].c;
+      m.items=m.items.map((it,i)=>i===idx?{c:card,r:it.r,s:card.s}:it);
+      removeFromHand(p,[card.id]); p.hand.push(jk);
+      const owner=S.players[m.owner];
+      log(S,`${p.name}, ${owner.name} perindeki jokeri ${cardName(card)} ile değiştirip aldı.`);
+      penalize(S,m.owner,'Jokerli per açtığı için');
+      return {ok:true};
+    }
     case 'discard': {
       if(S.phase!=='play') return fail('Önce kart çek.');
+      if(S.claim) return fail('Diğer oyuncuların yerdeki kart için kararı bekleniyor. Birkaç saniye sonra at.');
       const card=p.hand.find(c=>c.id===a.cardId); if(!card) return fail('Kart elinde değil.');
       if(card.id===S.takenId&&p.hand.length>1) return fail('Yerden aldığın kartı aynı tur geri atamazsın.');
+      const islek=isIslek(S,card);
       removeFromHand(p,[card.id]); S.discard.push(card); log(S,`${p.name} ${cardName(card)} attı.`);
       if(!p.hand.length){endHand(S,pi,card);return {ok:true}}
-      endTurn(S); return {ok:true};
+      if(islek) penalize(S,pi,`İşlenebilecek kart (${cardName(card)}) attığı için`);
+      endTurn(S);
+      S.claim={cardId:card.id,from:pi,until:Date.now()+claimMs(S),dec:{}};
+      return {ok:true};
     }
   }
   return fail('Bilinmeyen eylem.');
@@ -319,15 +419,39 @@ function botWantsDiscard(S,p,d){
   if(d.j) return true;
   const hand=p.hand;
   if(isFinal(S)) return !!finalPlan([...hand,d],d.id)||usefulness(S,d,hand)>=3;
-  if(p.opened&&S.melds.some(m=>tryAdd(m,d))) return true;
+  if(p.opened&&S.melds.some(m=>tryAdd(m,d)||canSwap(m,d)>=0)) return true;
   const reqs=task(S).req, aj=allowJTask(S);
   if(!p.opened&&!findTask(hand,reqs,aj)&&findTask([...hand,d],reqs,aj)) return true;
   if(hand.some(o=>!o.j&&o.r===d.r&&o.s===d.s)) return false;
   return usefulness(S,d,hand)>=3;
 }
+/* Sırası gelmeden 1 çiple almaya değer mi: sadece işini gerçekten görecekse */
+function botWantsBuy(S,p,d){
+  if(!d||p.chips<3) return false;
+  if(isFinal(S)) return !!findPartition([...p.hand,d]);
+  if(d.j) return allowJTask(S)&&!p.opened;
+  if(p.opened) return false;
+  const reqs=task(S).req, aj=allowJTask(S);
+  return !findTask(p.hand,reqs,aj)&&!!findTask([...p.hand,d],reqs,aj);
+}
+/* Bilgisayar oyuncular pencere açılır açılmaz karar verir */
+function botClaim(S){
+  const c=S.claim; if(!c||S.phase==='over') return false;
+  const card=S.discard[S.discard.length-1]; if(!card||card.id!==c.cardId){ S.claim=null; return true; }
+  let ch=false;
+  S.players.forEach((p,pi)=>{
+    if(pi===c.from||c.dec[pi]!==undefined||!isAI(p)) return;
+    if(pi===S.cur) c.dec[pi]=botWantsDiscard(S,p,card)?'take':'pass';
+    else { const w=botWantsBuy(S,p,card); c.dec[pi]=w?'take':'pass'; if(w) log(S,`${p.name} yerdeki kartı istiyor.`); }
+    ch=true;
+  });
+  if(resolveClaim(S)) ch=true;
+  return ch;
+}
 function botChooseDiscard(S,p){
   let cand=p.hand.filter(c=>c.id!==S.takenId); if(!cand.length) cand=p.hand.slice();
   const nonJ=cand.filter(c=>!c.j); if(nonJ.length) cand=nonJ;
+  const safe=cand.filter(c=>!isIslek(S,c)); if(safe.length) cand=safe;   // ceza yememek için
   const danger=S.players.some(o=>o!==p&&o.hand.length<=3);
   let best=null,bk=Infinity;
   for(const c of cand){
@@ -339,45 +463,54 @@ function botChooseDiscard(S,p){
   }
   return best;
 }
-/* Botun sırasında TEK bir eylem yapar. true: aynı bot devam edecek. */
+/* Botun sırasında TEK bir eylem yapar. */
 function botStep(S){
   const pi=S.cur, p=S.players[pi];
   if(S.phase==='over') return false;
   if(S.phase==='draw'){
+    if(S.claim&&S.claim.dec[pi]===undefined) botClaim(S);
+    if(S.phase!=='draw') return true;
     const top=S.discard[S.discard.length-1];
-    let r=(top&&botWantsDiscard(S,p,top))?act(S,pi,{type:'take'}):act(S,pi,{type:'draw'});
+    const wantTop=top&&(!S.claim||S.claim.dec[pi]==='take')&&botWantsDiscard(S,p,top);
+    let r=wantTop?act(S,pi,{type:'take'}):act(S,pi,{type:'draw'});
     if(r.err&&top) r=act(S,pi,{type:'take'});
-    return S.phase==='play'&&S.cur===pi;
+    return true;
   }
   if(canMeldNow(S)){
     if(isFinal(S)){
       const plan=finalPlan(p.hand,S.takenId);
-      if(plan){ act(S,pi,{type:'open',groups:plan.groups.map(g=>g.map(c=>c.id))}); return false; }
+      if(plan){ if(S.claim&&plan.discard) return false; act(S,pi,{type:'open',groups:plan.groups.map(g=>g.map(c=>c.id))}); return false; }
     } else if(!p.opened){
       const g=findTask(p.hand,task(S).req,allowJTask(S));
-      if(g&&!act(S,pi,{type:'open',groups:g.map(x=>x.cards.map(c=>c.id))}).err) return S.phase!=='over';
+      if(g&&!act(S,pi,{type:'open',groups:g.map(x=>x.cards.map(c=>c.id))}).err) return true;
     } else {
+      // Rakibin perindeki jokeri al (sahibine ceza yazılır)
+      for(const c of p.hand){ if(c.j) continue;
+        const m=S.melds.find(m=>m.owner!==pi&&canSwap(m,c)>=0);
+        if(m&&!act(S,pi,{type:'swap',cardId:c.id,meldId:m.id}).err) return true;
+      }
       if(canLayNew(S,p)){
         for(const q of [{t:'run',n:3},{t:'set',n:3}]){
           const c=genGroups(p.hand,q.t,q.n,allowJIsle(S));
-          if(c.length&&!act(S,pi,{type:'open',groups:[c[0].cards.map(x=>x.id)]}).err) return S.phase!=='over';
+          if(c.length&&!act(S,pi,{type:'open',groups:[c[0].cards.map(x=>x.id)]}).err) return true;
         }
       }
       const order=p.hand.slice().sort((a,b)=>a.j-b.j);
       for(const c of order){
         if(c.j&&(!allowJIsle(S)||p.hand.length<=2)) continue;
         const m=S.melds.find(m=>tryAdd(m,c));
-        if(m&&!act(S,pi,{type:'isle',cardId:c.id,meldId:m.id}).err) return S.phase!=='over';
+        if(m&&!act(S,pi,{type:'isle',cardId:c.id,meldId:m.id}).err) return true;
       }
     }
   }
+  if(S.claim) return false;   // pencere kapanınca atacak
   const d=botChooseDiscard(S,p); if(d) act(S,pi,{type:'discard',cardId:d.id});
   return false;
 }
 
-const E={SUITS,SUIT_SYM,RANK_LBL,TASKS,BOT_NAMES,pts,sumPts,cardName,shuffle,
-  asSet,asRun,asAny,tryAdd,genGroups,findTask,findPartition,finalPlan,
-  task,isFinal,allowJTask,allowJIsle,canMeldNow,canLayNew,isAI,
-  newGame,startHand,nextHand,act,botStep};
+const E={SUITS,SUIT_SYM,RANK_LBL,TASKS,BOT_NAMES,START_CHIPS,PENALTY,pts,sumPts,cardName,shuffle,
+  asSet,asRun,asAny,tryAdd,canSwap,genGroups,findTask,findPartition,finalPlan,
+  task,isFinal,allowJTask,allowJIsle,canMeldNow,canLayNew,isAI,isIslek,claimOrder,
+  newGame,startHand,nextHand,act,botStep,botClaim,resolveClaim};
 if(typeof module!=='undefined'&&module.exports) module.exports=E; else root.Engine=E;
 })(typeof self!=='undefined'?self:this);

@@ -28,6 +28,14 @@ Diğer oyuncular buradan odadan ayrılabilir; oyun sürüyorsa yerine bilgisayar
 Bağlantısı kopan oyuncu sayfayı yeniden açınca kaldığı yerden devam eder.
 Uzun süre dönmezse oda sahibi onu **Bota devret** ile bilgisayara bırakabilir. Oyuncu geri gelince kontrolü geri alır.
 
+## Çipler ve cezalar
+
+- Herkes oyuna 50 çiple başlar. Bir el bitince kaybeden her oyuncu eli bitirene 1'er çip verir.
+- Atılan kart 5 saniye boyunca alınabilir. Sıradaki oyuncu bedava alır, diğerleri 1 çip öder (kasaya). Öncelik oyun yönündedir, öncelikli oyuncu PAS diyebilir.
+- Yerdeki bir pere işlenebilecek kartı atana 20 ceza puanı ve 1 çip kasaya.
+- Perdeki jokerin yerine geçen kartı koyan jokeri alır; jokerli peri açana 20 ceza puanı ve 1 çip kasaya.
+- Oyun bitince kasadaki çipler en düşük puanlı oyuncuya verilir.
+
 ## İnternetten oynamak (herkes farklı yerdeyse)
 
 Klasörü ücretsiz bir Node.js barındırma servisine yükleyin (örneğin Render, Railway, Fly.io):

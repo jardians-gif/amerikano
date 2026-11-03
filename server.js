@@ -12,6 +12,7 @@ const ROOM_TTL=24*3600*1000;
 let rooms={};                 // code -> room (kaydedilir)
 const clients=new Map();      // code -> Set<{token,res}>
 const timers=new Map();       // code -> bot zamanlayıcısı
+const claimTimers=new Map();  // code -> {c,t} yerdeki kart penceresi
 
 try{ rooms=JSON.parse(fs.readFileSync(DATA_FILE,'utf8'))||{}; console.log(`${Object.keys(rooms).length} oda yüklendi.`);}catch(e){}
 let saveT=null;
@@ -42,8 +43,10 @@ function view(room,token){
   v.game={me,handIdx:S.handIdx,firstHand:S.firstHand,cur:S.cur,phase:S.phase,turnsTaken:S.turnsTaken,
     takenId:S.cur===me?S.takenId:null,stock:S.stock.length,discardTop:S.discard[S.discard.length-1]||null,
     melds:S.melds,log:S.log.slice(0,40),result:S.result,gameOver:S.gameOver,jokerIsle:S.cfg.jokerIsle,
+    kasa:S.kasa||0,pen:S.pen||[],final:S.final||null,
+    claim:S.claim?{cardId:S.claim.cardId,from:S.claim.from,left:Math.max(0,S.claim.until-Date.now()),dec:S.claim.dec}:null,
     players:S.players.map(p=>({name:p.name,bot:p.bot,takeover:p.takeover,online:p.bot?true:online(room.code,p.token),
-      count:p.hand.length,opened:p.opened,openedAt:p.openedAt,scores:p.scores})),
+      count:p.hand.length,opened:p.opened,openedAt:p.openedAt,scores:p.scores,chips:p.chips??0})),
     hand:me>=0?S.players[me].hand:[]};
   return v;
 }
@@ -57,10 +60,28 @@ function kickClient(code,token,reason){ const set=clients.get(code); if(!set) re
 // Odayı herkes için kapatır ve siler
 function closeRoom(code,reason){
   const set=clients.get(code); if(set) for(const c of set) sendClosed(c,reason);
-  clients.delete(code); clearTimeout(timers.get(code)); timers.delete(code);
+  clients.delete(code); clearTimeout(timers.get(code)); timers.delete(code); stopClaimTimer(code);
   delete rooms[code]; saveSoon();
 }
-function changed(room){ room.touched=Date.now(); broadcast(room); saveSoon(); scheduleBot(room); }
+function stopClaimTimer(code){ const o=claimTimers.get(code); if(o){ clearTimeout(o.t); claimTimers.delete(code); } }
+// 5 sn dolunca yerdeki kart penceresini kapatır
+function scheduleClaim(room){
+  const c=room.S&&room.S.claim, old=claimTimers.get(room.code);
+  if(!c){ stopClaimTimer(room.code); return; }
+  if(old&&old.c===c) return;
+  stopClaimTimer(room.code);
+  const t=setTimeout(()=>{
+    claimTimers.delete(room.code);
+    const R=rooms[room.code]; if(!R||!R.S||R.S.claim!==c) return;
+    E.resolveClaim(R.S,Date.now()); changed(R);
+  },Math.max(0,c.until-Date.now())+30);
+  claimTimers.set(room.code,{c,t});
+}
+function changed(room){
+  room.touched=Date.now();
+  if(room.S&&room.S.claim){ try{ E.botClaim(room.S); }catch(e){ console.error('Bot kararı hatası',e); } }
+  broadcast(room); saveSoon(); scheduleClaim(room); scheduleBot(room);
+}
 
 function scheduleBot(room){
   const S=room.S;
@@ -107,7 +128,7 @@ function handleAct(room,token,b){
     case 'abort':
       if(!isHost) return {err:'Oyunu sadece oda sahibi bitirebilir.'};
       if(!S||S.gameOver) return {err:'Süren bir oyun yok.'};
-      clearTimeout(timers.get(room.code)); timers.delete(room.code);
+      clearTimeout(timers.get(room.code)); timers.delete(room.code); stopClaimTimer(room.code);
       room.S=null; return {ok:true};
     case 'start': {
       if(!isHost) return {err:'Oyunu odayı kuran başlatır.'};
@@ -209,7 +230,7 @@ const server=http.createServer(async(req,res)=>{
 // Eski odaları temizle
 setInterval(()=>{ const now=Date.now(); for(const c in rooms) if(now-(rooms[c].touched||0)>ROOM_TTL&&!clients.get(c)?.size){ delete rooms[c]; } saveSoon(); },3600*1000);
 // Yeniden başlatmada yarım kalan bot sıralarını sürdür
-for(const c in rooms) scheduleBot(rooms[c]);
+for(const c in rooms){ scheduleClaim(rooms[c]); scheduleBot(rooms[c]); }
 
 server.listen(PORT,()=>{
   console.log(`Amerikano sunucusu çalışıyor: http://localhost:${PORT}`);

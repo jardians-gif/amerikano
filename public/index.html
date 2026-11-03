@@ -96,7 +96,16 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mu
 .meld .card:last-child{margin-right:0}
 .meld .card .cc{display:none}
 .card{width:var(--cw);height:var(--ch);border-radius:7px;background:var(--card);color:var(--card-ink);border:1px solid var(--card-edge);position:relative;flex:none;padding:0;box-shadow:0 1px 2px rgba(0,0,0,.35);font-family:var(--display);font-weight:700;transition:transform .12s ease;touch-action:manipulation}
-.card.red{color:var(--red)}
+.card.red,.card.s-H,.card.s-D{color:var(--red)}
+body.four .card.s-D{color:#1d5fb8} body.four .card.s-C{color:#1d7a3e}
+.si{fill:currentColor;display:block}
+.card .cs .si{width:.95em;height:.95em}
+.card .cc .si{width:1em;height:1em}
+.card.joker .rep .si{display:inline-block;width:.9em;height:.9em;vertical-align:-.1em}
+.ls{display:inline-block;vertical-align:-.12em}
+.ls .si{width:.95em;height:.95em}
+.ls-H,.ls-D{color:#f29a92} .ls-S,.ls-C{color:var(--ink)}
+body.four .ls-D{color:#8fb8ff} body.four .ls-C{color:#8fd6a5}
 .card .cr{position:absolute;top:3px;left:4px;font-size:1.15em;line-height:1}
 .card .cs{position:absolute;top:calc(3px + 1.1em);left:4px;font-size:.95em;line-height:1}
 .card .cc{position:absolute;right:5px;bottom:4px;font-size:1.8em;line-height:1}
@@ -146,6 +155,26 @@ table.sc td.best{color:var(--good)}
 .mini .card{width:24px;height:34px;font-size:10px}
 .mini .card .cc,.mini .card.joker .jk{display:none}
 .mini .card.joker .jstar{font-size:1.1em}
+/* Sıra sende */
+.turn-banner{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--brass);color:var(--brass-ink);font-weight:800;letter-spacing:.14em;text-transform:uppercase;text-align:center;padding:10px 12px;border-radius:12px;font-size:18px;box-shadow:0 0 0 2px var(--brass),0 0 22px rgba(217,166,78,.7);animation:pulse 1.4s ease-in-out infinite}
+.turn-banner small{display:block;letter-spacing:.02em;text-transform:none;font-weight:600;font-size:12px;opacity:.85}
+@keyframes pulse{50%{box-shadow:0 0 0 2px var(--brass),0 0 4px rgba(217,166,78,.2)}}
+.flash{position:fixed;inset:0;display:grid;place-items:center;z-index:65;pointer-events:none}
+.flash span{background:var(--brass);color:var(--brass-ink);font-family:var(--display);font-weight:700;font-size:40px;padding:18px 30px;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.5);animation:pop 1.6s ease forwards}
+@keyframes pop{0%{transform:scale(.6);opacity:0}15%{transform:scale(1.05);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+/* Yerdeki kartı alma penceresi */
+.claim{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:rgba(0,0,0,.22)}
+.claim.ask{border-color:var(--brass);background:rgba(217,166,78,.12)}
+.claim-body{min-width:0;font-size:13px}
+.claim-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.claim-time{font-variant-numeric:tabular-nums;font-weight:800;font-size:20px;color:var(--brass)}
+.claim-bar{grid-column:1/-1;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.claim-bar i{display:block;height:100%;background:var(--brass);width:100%;transition:width .2s linear}
+.chip{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.chip::before{content:"";width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe3a6,var(--brass) 55%,#8b5f1d);box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+.kasa{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:var(--cw);height:var(--ch);border-radius:7px;border:1px dashed var(--brass);color:var(--brass);font-weight:800;font-size:16px}
+.kasa .chip::before{width:12px;height:12px}
+.warnmsg{color:var(--warn)}
 /* Seçenekler */
 body.big{--cw:66px;--ch:94px}
 @media (max-width:640px){body.big{--cw:50px;--ch:71px}}
@@ -175,14 +204,40 @@ const {SUITS,SUIT_SYM,RANK_LBL,TASKS}=E;
 const IS_RED={H:true,D:true};
 const esc=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 const SKEY='amerikano-online';
+const SUIT_SHAPES={
+  H:'<path d="M50 90C22 68 5 50 5 31 5 16 16 6 30 6c9 0 16 5 20 13 4-8 11-13 20-13 14 0 25 10 25 25 0 19-17 37-45 59z"/>',
+  D:'<path d="M50 4 88 50 50 96 12 50z"/>',
+  S:'<path d="M50 5C38 26 7 40 7 62c0 13 10 22 22 22 8 0 14-4 17-9-1 9-5 15-12 20h32c-7-5-11-11-12-20 3 5 9 9 17 9 12 0 22-9 22-22C93 40 62 26 50 5z"/>',
+  C:'<circle cx="50" cy="28" r="20"/><circle cx="28" cy="58" r="20"/><circle cx="72" cy="58" r="20"/><path d="M44 36h12v30H44z"/><path d="M47 60c0 14-4 24-14 35h34c-10-11-14-21-14-35z"/>'};
+const suitIcon=s=>`<svg class="si" viewBox="0 0 100 100" aria-hidden="true" focusable="false">${SUIT_SHAPES[s]}</svg>`;
+const SYM2S={'♠':'S','♥':'H','♦':'D','♣':'C'};
+const rich=t=>esc(t).replace(/[♠♥♦♣]/g,ch=>`<span class="ls ls-${SYM2S[ch]}">${suitIcon(SYM2S[ch])}</span>`);
 
 let sess=null, V=null, es=null, connOk=true, toastT=null;
-const UI={sel:new Set(),staged:[],sort:'suit',msg:'',err:false,hint:new Set(),modal:null,dismissed:null,homeErr:'',ask:null};
-const PREF={sort:'suit',big:false,vibrate:true};
+const UI={sel:new Set(),staged:[],sort:'suit',msg:'',err:false,hint:new Set(),modal:null,dismissed:null,homeErr:'',ask:null,choice:null,claimEnd:0,claimTotal:5000,confirmThrow:null};
+const PREF={sort:'suit',big:false,vibrate:true,sound:true,four:false};
 try{Object.assign(PREF,JSON.parse(localStorage.getItem(SKEY+'-prefs')||'{}'))}catch(e){}
 UI.sort=PREF.sort==='rank'?'rank':'suit';
 function savePref(){PREF.sort=UI.sort;try{localStorage.setItem(SKEY+'-prefs',JSON.stringify(PREF))}catch(e){}}
-function applyPref(){document.body.classList.toggle('big',!!PREF.big)}
+function applyPref(){document.body.classList.toggle('big',!!PREF.big);document.body.classList.toggle('four',!!PREF.four)}
+/* Bildirim sesi: telefonlar sesi ancak bir dokunuştan sonra açar */
+let actx=null;
+function unlockAudio(){ try{ if(!actx){ const AC=window.AudioContext||window.webkitAudioContext; if(AC) actx=new AC(); } if(actx&&actx.state==='suspended') actx.resume(); }catch(e){} }
+function ding(){
+  if(!PREF.sound||!actx) return;
+  try{ const t=actx.currentTime;
+    [[784,0],[1175,.13]].forEach(([f,d])=>{ const o=actx.createOscillator(), g=actx.createGain(); o.type='sine'; o.frequency.value=f;
+      g.gain.setValueAtTime(0.0001,t+d); g.gain.exponentialRampToValueAtTime(0.3,t+d+.02); g.gain.exponentialRampToValueAtTime(0.0001,t+d+.45);
+      o.connect(g); g.connect(actx.destination); o.start(t+d); o.stop(t+d+.5); });
+  }catch(e){}
+}
+function notifyTurn(){
+  ding();
+  if(PREF.vibrate) try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}
+  const f=document.getElementById('float'); f.querySelector('.flash')?.remove();
+  f.insertAdjacentHTML('beforeend','<div class="flash"><span>Sıra sende!</span></div>');
+  setTimeout(()=>f.querySelector('.flash')?.remove(),1700);
+}
 function loadSess(){try{return JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){return null}}
 function saveSess(){try{localStorage.setItem(SKEY,JSON.stringify(sess))}catch(e){}}
 function lastName(){try{return localStorage.getItem(SKEY+'-name')||''}catch(e){return ''}}
@@ -230,7 +285,11 @@ function onView(prev){
   const pg=prev&&prev.game;
   const turnKey=g.handIdx+':'+g.turnsTaken;
   if(pg&&(pg.handIdx+':'+pg.turnsTaken)!==turnKey){ UI.hint=new Set(); if(g.cur!==g.me){UI.msg='';UI.staged=[];} }
-  if(pg&&pg.cur!==g.me&&g.cur===g.me&&g.phase==='draw'){ UI.msg=''; if(PREF.vibrate) try{navigator.vibrate&&navigator.vibrate(60)}catch(e){} }
+  const turnOf=x=>x&&x.phase!=='over'&&x.cur===x.me&&!x.players[x.me].takeover;
+  if(prev&&turnOf(g)&&!(turnOf(pg)&&pg.handIdx===g.handIdx)){ UI.msg=''; notifyTurn(); }
+  if(g.claim){ const end=Date.now()+g.claim.left; if(!UI.claimEnd||Math.abs(end-UI.claimEnd)>400){ UI.claimEnd=end; UI.claimTotal=Math.max(g.claim.left,1000); } }
+  else UI.claimEnd=0;
+  if(!isMyTurnG(g)) UI.confirmThrow=null;
   if(g.phase==='over'&&UI.dismissed!==g.handIdx&&!UI.modal) UI.modal='result';
   if(g.phase!=='over'&&UI.modal==='result') UI.modal=null;
 }
@@ -301,6 +360,7 @@ function lobbyHTML(){
 }
 
 const G=()=>V.game;
+const isMyTurnG=g=>g.phase!=='over'&&g.cur===g.me&&!g.players[g.me].takeover;
 const meP=()=>G().players[G().me];
 const isMyTurn=()=>{const g=G();return g.phase!=='over'&&g.cur===g.me&&!meP().takeover};
 const isFinal=()=>!!TASKS[G().handIdx].final;
@@ -320,18 +380,49 @@ function sortHand(h){
 }
 function cardHTML(c,{tag='div',cls='',rep='',attrs=''}={}){
   if(c.j) return `<${tag} class="card joker ${cls}" data-cid="${c.id}" ${attrs} aria-label="Joker"><span class="jk">JOKER</span><span class="jstar">★</span>${rep?`<span class="rep">${rep}</span>`:''}</${tag}>`;
-  return `<${tag} class="card${IS_RED[c.s]?' red':''} ${cls}" data-cid="${c.id}" ${attrs} aria-label="${E.cardName(c)}"><span class="cr">${RANK_LBL(c.r)}</span><span class="cs">${SUIT_SYM[c.s]}</span><span class="cc">${SUIT_SYM[c.s]}</span></${tag}>`;
+  return `<${tag} class="card s-${c.s} ${cls}" data-cid="${c.id}" ${attrs} aria-label="${E.cardName(c)}"><span class="cr">${RANK_LBL(c.r)}</span><span class="cs">${suitIcon(c.s)}</span><span class="cc">${suitIcon(c.s)}</span></${tag}>`;
 }
-const meldItemsHTML=(items,type)=>items.map(it=>cardHTML(it.c,{rep:it.c.j?(type==='run'?RANK_LBL(it.r)+SUIT_SYM[it.s]:RANK_LBL(it.r)):''})).join('');
+const meldItemsHTML=(items,type)=>items.map(it=>cardHTML(it.c,{rep:it.c.j?(type==='run'?RANK_LBL(it.r)+suitIcon(it.s):RANK_LBL(it.r)):''})).join('');
+const chipsOf=p=>p.chips??0;
+function islekClient(card){
+  const g=G(); if(isFinal()||(card.j&&!allowJIsle())) return false;
+  return g.melds.some(m=>E.tryAdd(m,card)||E.canSwap(m,card)>=0);
+}
+const isleOk=(m,c)=>!!E.tryAdd(m,c)&&(!c.j||allowJIsle());
+const swapOk=(m,c)=>E.canSwap(m,c)>=0;
+function claimHTML(){
+  const g=G(), c=g.claim; if(!c||g.phase==='over') return '';
+  const card=g.discardTop; if(!card||card.id!==c.cardId) return '';
+  const n=g.players.length, me=g.me, from=g.players[c.from];
+  const order=[]; for(let k=1;k<n;k++) order.push((c.from+k)%n);
+  const reqs=order.filter(pi=>c.dec[pi]==='take');
+  const myDec=c.dec[me], undecided=me!==c.from&&myDec===undefined&&!meP().takeover;
+  const lower=reqs.find(pi=>order.indexOf(pi)>order.indexOf(me));
+  const lowerTxt=lower!=null?`<b>${esc(g.players[lower].name)}</b> bu kartı istiyor, önceliğin sende. `:'';
+  let body;
+  if(me===c.from) body=reqs.length?`<b>${reqs.map(pi=>esc(g.players[pi].name)).join(', ')}</b> attığın kartı istiyor.`:'Diğer oyuncular attığın kartı değerlendiriyor.';
+  else if(undecided&&me===g.cur) body=`<b>${esc(from.name)} attı.</b> ${lowerTxt}Kartı bedava alabilir ya da pas geçip desteden çekebilirsin.
+    <div class="claim-btns"><button class="btn primary" data-act="claim-take">Yerden al</button><button class="btn" data-act="stock-pass">PAS · desteden çek</button></div>`;
+  else if(undecided) body=`<b>${esc(from.name)} attı.</b> ${lowerTxt||'Sıran gelmeden 1 çip karşılığında alabilirsin (çip kasaya gider). '}
+    <div class="claim-btns"><button class="btn primary" data-act="claim-take" ${chipsOf(meP())<1?'disabled':''}>Al (1 çip)</button><button class="btn" data-act="claim-pass">PAS</button></div>`;
+  else if(myDec==='take') body='Kartı istedin. Senden öncelikli oyuncuların kararı bekleniyor…';
+  else body=reqs.length?`<b>${reqs.map(pi=>esc(g.players[pi].name)).join(', ')}</b> kartı istiyor. Karar bekleniyor…`:'Diğer oyuncuların kararı bekleniyor…';
+  const left=Math.max(0,UI.claimEnd-Date.now());
+  return `<div class="claim${undecided?' ask':''}" aria-live="polite"><div class="mini">${cardHTML(card)}</div><div class="claim-body">${body}</div>
+    <div class="claim-time"><span data-cd>${Math.ceil(left/1000)}</span> sn</div><div class="claim-bar"><i data-cdbar style="width:${left/UI.claimTotal*100}%"></i></div></div>`;
+}
 
 function statusText(){
   const g=G();
-  if(UI.msg) return `<span class="${UI.err?'err':''}">${esc(UI.msg)}</span>`;
+  if(UI.msg) return `<span class="${UI.err?'err':''}">${rich(UI.msg)}</span>`;
   if(g.phase==='over') return g.gameOver?'Oyun bitti.':'El bitti. Oda sahibi sonraki eli başlatacak.';
   if(meP().takeover) return 'Bağlantın koptuğu için yerine bilgisayar oynuyor. Sayfayı yenileyince geri alırsın.';
   const p=g.players[g.cur];
   if(!isMyTurn()) return `${esc(p.name)} oynuyor…`;
-  if(g.phase==='draw') return 'Sıra sende! Desteden kart çek ya da yerdeki üst kartı al.';
+  if(g.phase==='draw') return g.claim?'Sıra sende! Yerdeki kartı al ya da PAS deyip desteden çek.':'Sıra sende! Desteden kart çek ya da yerdeki üst kartı al.';
+  const one=selCards().length===1?selCards()[0]:null;
+  if(one&&islekClient(one)) return `<span class="warnmsg">Dikkat: ${rich(E.cardName(one))} yerdeki bir pere işlenebilir. Atarsan ${E.PENALTY} ceza puanı yazılır ve 1 çipin kasaya gider.</span>`;
+  if(g.claim) return 'Kartını çektin. Diğer oyuncular yerdeki kart için karar veriyor; birkaç saniye sonra kart atabilirsin.';
   if(!canMeldNow()) return 'İlk tur: yere açılamaz. Bir kart seçip at.';
   if(isFinal()) return 'Final: elini gruplara ayır (Grup yap), en fazla 1 kart bırak ve "Elden bit"e bas. Ya da bir kart at.';
   if(!meP().opened) return `Görev: ${esc(TASKS[g.handIdx].name)}. Kartları seç, "Grup yap" ile hazırla, sonra "Yere aç". Ya da bir kart at.`;
@@ -343,22 +434,24 @@ function gameHTML(){
   const vis=sortHand(handVisible()); const sc=selCards(); const one=sc.length===1?sc[0]:null;
   const playing=my&&g.phase==='play';
   const canIsleSel=playing&&meP().opened&&!isFinal()&&one;
+  const meldTarget=m=>canIsleSel&&(isleOk(m,one)||swapOk(m,one));
   const order=[]; for(let k=1;k<n;k++) order.push((g.me+k)%n);
   const opps=order.map(i=>{const p=g.players[i];
     const off=!p.bot&&!p.online;
     return `<div class="opp${g.cur===i&&g.phase!=='over'?' active':''}">
       <div class="opp-head"><span class="opp-name">${esc(p.name)}</span>${p.opened?'<span class="badge on">Açtı</span>':''}</div>
-      <div class="opp-meta"><span>${p.count} kart</span><span>${total(p)} puan</span>${off&&!p.takeover?'<span class="badge warn">Bağlı değil</span>':''}${p.takeover?'<span class="badge warn">Bot oynuyor</span>':''}</div>
+      <div class="opp-meta"><span>${p.count} kart</span><span>${total(p)} puan</span><span class="chip" title="Çip">${chipsOf(p)}</span>${off&&!p.takeover?'<span class="badge warn">Bağlı değil</span>':''}${p.takeover?'<span class="badge warn">Bot oynuyor</span>':''}</div>
       ${V.isHost&&off&&!p.takeover&&g.phase!=='over'?`<button class="btn sm" data-takeover="${i}">Bota devret</button>`:''}
     </div>`}).join('');
   const owners=[...new Set(g.melds.map(m=>m.owner))];
   const melds=owners.length?owners.map(o=>`<div class="owner-row"><span class="owner-lbl">${o===g.me?'Sen':esc(g.players[o].name)}</span>${
-    g.melds.filter(m=>m.owner===o).map(m=>{const tg=canIsleSel&&E.tryAdd(m,one);return `<div class="meld${tg?' target':''}" data-meld="${m.id}" ${tg?'role="button" tabindex="0"':''}>${meldItemsHTML(m.items,m.type)}</div>`}).join('')}</div>`).join('')
+    g.melds.filter(m=>m.owner===o).map(m=>{const tg=meldTarget(m);return `<div class="meld${tg?' target':''}" data-meld="${m.id}" ${tg?'role="button" tabindex="0"':''}>${meldItemsHTML(m.items,m.type)}</div>`}).join('')}</div>`).join('')
     :`<div class="muted" style="font-size:13px">Yerde henüz per yok.${canMeldNow()?'':' İlk tur bitene kadar kimse açamaz.'}</div>`;
   const top=g.discardTop, drawGlow=my&&g.phase==='draw', discGlow=playing&&one;
   const staged=stagedCards();
   const canGroup=playing&&canMeldNow()&&(isFinal()||!meP().opened||canLayNew());
-  return `<div class="top">
+  return `${my?`<div class="turn-banner" role="status">Sıra sende<small>${g.phase==='draw'?'Kart çek ya da yerden al':'Oyna ve bir kart at'}</small></div>`:''}
+  <div class="top">
     <div class="task"><span class="hand-no">El ${g.handIdx+1}/11</span><span class="task-name">${esc(t.name)}</span><span class="muted" style="font-size:12px">${isFinal()?'Joker serbest':(allowJTask()?'Görevde joker serbest':'Görevde joker yasak')}</span></div>
     <div class="tools"><button class="btn sm" data-act="scores">Puanlar</button><button class="btn sm" data-act="rules">Kurallar</button><button class="btn sm" data-act="options">Seçenekler</button>${g.phase==='over'?'<button class="btn sm" data-act="showres">El sonucu</button>':''}</div>
   </div>
@@ -367,21 +460,23 @@ function gameHTML(){
     <div class="piles">
       <div class="pile"><button class="stock${drawGlow?' glow':''}" data-act="stock" aria-label="Desteden çek"><span class="cnt">${g.stock}</span></button><span class="pile-lbl">Deste</span></div>
       <div class="pile">${top?cardHTML(top,{tag:'button',cls:(drawGlow||discGlow)?'glow':'',attrs:'data-act="discard"'}):'<div class="slot">boş</div>'}<span class="pile-lbl">Yer</span></div>
+      <div class="pile"><div class="kasa" title="Oyun kasası"><span class="chip">${g.kasa||0}</span></div><span class="pile-lbl">Kasa</span></div>
     </div>
     <div class="melds">${melds}</div>
   </div>
+  ${claimHTML()}
   <div class="status${my?' mine':''}" aria-live="polite">${statusText()}</div>
-  <div class="me-head"><span><b>${esc(meP().name)}</b> · ${total(meP())} puan ${meP().opened?'<span class="badge on">Açtın</span>':''}</span>
+  <div class="me-head"><span><b>${esc(meP().name)}</b> · ${total(meP())} puan · <span class="chip" title="Çipin">${chipsOf(meP())}</span> ${meP().opened?'<span class="badge on">Açtın</span>':''}</span>
     <span class="tools"><button class="btn sm" data-act="sort">${UI.sort==='suit'?'Sayıya göre diz':'Simgeye göre diz'}</button><button class="btn sm" data-act="hint" ${my?'':'disabled'}>İpucu</button></span></div>
   ${staged.length?`<div class="staged"><span class="muted" style="font-size:12px">Hazırlanan:</span>${staged.map((gr,i)=>{const a=E.asAny(gr);return `<div class="sg"><div class="meld">${meldItemsHTML(a.items,a.type)}</div><button class="x" data-unstage="${i}" aria-label="Geri al">×</button></div>`}).join('')}</div>`:''}
   <div class="hand">${vis.map(c=>cardHTML(c,{tag:'button',cls:[UI.sel.has(c.id)?'sel':'',UI.hint.has(c.id)?'hint':'',c.id===g.takenId?'taken':''].join(' ')})).join('')}</div>
   <div class="actions">
     <button class="btn" data-act="stage" ${canGroup?'':'disabled'}>Grup yap</button>
     <button class="btn primary" data-act="open" ${canGroup&&staged.length?'':'disabled'}>${isFinal()?'Elden bit':(meP().opened?'Yeni grubu aç':'Yere aç')}</button>
-    <button class="btn primary" data-act="throw" ${playing&&one?'':'disabled'}>Seçili kartı at</button>
+    <button class="btn primary" data-act="throw" ${playing&&one&&!g.claim?'':'disabled'}>${one&&UI.confirmThrow===one.id?'Yine de at':'Seçili kartı at'}</button>
     <button class="btn" data-act="clear" ${UI.sel.size?'':'disabled'}>Seçimi temizle</button>
   </div>
-  <div class="log">${g.log.slice(0,25).map(l=>`<div>${esc(l)}</div>`).join('')}</div>`;
+  <div class="log">${g.log.slice(0,25).map(l=>`<div>${rich(l)}</div>`).join('')}</div>`;
 }
 
 /* ---------- Modallar ---------- */
@@ -397,6 +492,14 @@ function rulesHTML(){
     <li>Açtığın tur sadece işleyebilirsin. Sonraki turlarından itibaren perlere işleyebilir ve yeni küt/seri açabilirsin.</li>
     <li>Final elinde kimse önceden açmaz. Tüm elini tek seferde gruplara ayırıp (en fazla 1 kartı atarak) bitirirsin.</li>
     <li>Grupta en az 2 gerçek kart olmalı. Yerden aldığın kartı aynı tur geri atamazsın.</li>
+  </ul>
+  <h3>Çipler ve cezalar</h3><ul>
+    <li>Herkes oyuna ${E.START_CHIPS} çiple başlar. Bir el bitince kaybeden her oyuncu eli bitirene 1'er çip verir.</li>
+    <li>Atılan kart 5 saniye boyunca alınabilir. Sıradaki oyuncu bedava alır. Diğerleri sırası gelmeden 1 çip karşılığında alabilir, çip kasaya gider.</li>
+    <li>Birden fazla kişi isterse öncelik oyun yönündedir. Öncelikli oyuncu PAS diyerek hakkından vazgeçebilir.</li>
+    <li>Yerdeki bir pere işlenebilecek kartı atana ${E.PENALTY} ceza puanı yazılır ve 1 çipi kasaya gider. Eli bitiren son kart hariç.</li>
+    <li>Yere açmış oyuncu, yerdeki bir perdeki jokerin yerine geçen kartı koyup jokeri alabilir. O jokerli peri açana ${E.PENALTY} ceza puanı yazılır ve 1 çipi kasaya gider.</li>
+    <li>Oyun bitince kasadaki çipler en düşük puanlı oyuncuya verilir.</li>
   </ul>
   <h3>Puanlama</h3><ul>
     <li>Bitiren 0 yazar, diğerleri elindeki kartların puanını yazar: As 11, Joker 25, J/Q/K 10, diğerleri üstündeki sayı.</li>
@@ -414,7 +517,9 @@ function scoresHTML(){
    ${g.gameOver?`<ol>${rank.map(r=>`<li>${esc(r.p.name)}: ${r.t} puan</li>`).join('')}</ol>`:''}
    <div class="scroll-x"><table class="sc"><thead><tr><th>El</th>${ps.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr></thead>
    <tbody>${rows||`<tr><td colspan="${ps.length+1}">Henüz biten el yok.</td></tr>`}</tbody>
-   <tfoot><tr><td>Toplam</td>${totals.map(t=>`<td class="${last&&t===best?'best':''}">${t}</td>`).join('')}</tr></tfoot></table></div>
+   <tfoot><tr><td>Toplam</td>${totals.map(t=>`<td class="${last&&t===best?'best':''}">${t}</td>`).join('')}</tr>
+   <tr><td>Çip</td>${ps.map(p=>`<td><span class="chip">${chipsOf(p)}</span></td>`).join('')}</tr></tfoot></table></div>
+   <p class="muted" style="margin:0">${g.final?`Kasadaki ${g.final.kasa} çip ${g.final.winners.map(i=>esc(ps[i].name)).join(', ')} oyuncusuna verildi.`:`Kasada ${g.kasa||0} çip var. Oyunun sonunda kazanana verilir.`}</p>
    <div class="modal-actions">${g.gameOver&&V.isHost?'<button class="btn primary" data-act="lobby">Lobiye dön, yeni oyun</button>':''}<button class="btn${g.gameOver&&V.isHost?'':' primary'}" data-act="close">Kapat</button></div></div>`;
 }
 function resultHTML(){
@@ -423,7 +528,7 @@ function resultHTML(){
   return `<div class="modal" role="dialog" aria-label="El sonucu">
     <h2>${r.handIdx+1}. el: ${head}</h2>
     ${r.dbl?'<p style="margin:0;color:var(--warn)">Son kart joker olduğu için cezalar 2 katı yazıldı.</p>':''}
-    <div>${r.rows.map(x=>`<div class="res-row"><span class="nm">${esc(g.players[x.i].name)}</span><span class="mini">${sortHand(x.hand).map(c=>cardHTML(c)).join('')}</span><span class="pt">${x.i===r.winner?'0':'+'+x.v}</span></div>`).join('')}</div>
+    <div>${r.rows.map(x=>`<div class="res-row"><span class="nm">${esc(g.players[x.i].name)}</span><span class="mini">${sortHand(x.hand).map(c=>cardHTML(c)).join('')}</span><span class="pt">${x.i===r.winner&&!x.pen?'0':'+'+x.v}${x.pen?` <small class="warnmsg">(${x.pen} ceza)</small>`:''} <small class="chip">${x.chip>0?'+'+x.chip:x.chip}</small></span></div>`).join('')}</div>
     <div class="modal-actions">
       <button class="btn" data-act="hideres">Masaya bak</button>
       ${g.gameOver?'<button class="btn primary" data-act="scores">Sonuçları gör</button>':(V.isHost?'<button class="btn primary" data-act="next">Sonraki el</button>':'<span class="muted" style="align-self:center">Oda sahibi sonraki eli başlatacak…</span>')}
@@ -443,6 +548,8 @@ function optionsHTML(){
   <h3>Görünüm</h3>
   <div class="opt-row"><span class="lbl">Kart dizilişi</span>${seg('sort',[['suit','Simgeye göre'],['rank','Sayıya göre']])}</div>
   <div class="opt-row"><span class="lbl">Kart boyutu</span>${seg('big',[['false','Normal'],['true','Büyük']])}</div>
+  <div class="opt-row"><span class="lbl">Dört renkli kartlar<small>Maça siyah, kupa kırmızı, karo mavi, sinek yeşil.</small></span>${seg('four',[['false','Kapalı'],['true','Açık']])}</div>
+  <div class="opt-row"><span class="lbl">Sıra bana gelince ses çal<small>Telefon sessizdeyse duyulmayabilir.</small></span>${seg('sound',[['true','Açık'],['false','Kapalı']])}</div>
   <div class="opt-row"><span class="lbl">Sıra bana gelince titret<small>iPhone'da tarayıcı titreşimi desteklemez.</small></span>${seg('vibrate',[['true','Açık'],['false','Kapalı']])}</div>
   <h3>Oda</h3>
   <div class="opt-row"><span class="lbl">Oda kodu: <b style="color:var(--brass);letter-spacing:.12em">${V.code}</b><small id="opt-link" style="word-break:break-all">${esc(link)}</small></span><button class="btn sm" data-act="copy" data-copy="opt-link">Bağlantıyı kopyala</button></div>
@@ -454,10 +561,22 @@ function optionsHTML(){
   ${confirm}
   <div class="modal-actions"><button class="btn primary" data-act="close">Kapat</button></div></div>`;
 }
+function choiceHTML(){
+  const g=G(), ch=UI.choice, m=g.melds.find(x=>x.id===ch.meldId), c=g.hand.find(x=>x.id===ch.cardId);
+  if(!m||!c){ UI.choice=null; UI.modal=null; return ''; }
+  const own=m.owner===g.me;
+  return `<div class="modal" role="dialog" aria-label="Kartı ne yapalım"><h2>${rich(E.cardName(c))} ile ne yapmak istersin?</h2>
+    <p class="muted" style="margin:0">Bu kart pere eklenebilir ya da perdeki jokerin yerine geçebilir.</p>
+    <div class="modal-actions" style="justify-content:flex-start">
+      <button class="btn primary" data-act="choice-isle">Pere işle</button>
+      <button class="btn" data-act="choice-swap">Jokeri al</button>
+      <button class="btn" data-act="close">Vazgeç</button></div>
+    <p class="muted" style="margin:0">Jokeri alırsan ${own?'<b>kendi perin olduğu için ceza sana</b>':`perin sahibi <b>${esc(g.players[m.owner].name)}</b> oyuncusuna`} ${E.PENALTY} ceza puanı yazılır ve 1 çipi kasaya gider.</p></div>`;
+}
 function renderModal(){
   const el=document.getElementById('modal'), m=UI.modal;
-  if(!m||!sess||!V||((m==='scores'||m==='result')&&!V.game)){ el.innerHTML=''; return; }
-  el.innerHTML=`<div class="modal-bg">${{rules:rulesHTML,scores:scoresHTML,result:resultHTML,options:optionsHTML}[m]()}</div>`;
+  if(!m||!sess||!V||((m==='scores'||m==='result'||m==='choice')&&!V.game)){ el.innerHTML=''; return; }
+  el.innerHTML=`<div class="modal-bg">${{rules:rulesHTML,scores:scoresHTML,result:resultHTML,options:optionsHTML,choice:choiceHTML}[m]()}</div>`;
   if(m==='options'&&UI.ask) el.querySelector('.confirm')?.scrollIntoView({block:'nearest'});
 }
 
@@ -496,17 +615,23 @@ async function discard(){
   const sc=selCards();
   if(sc.length!==1){say('Atmak için tek bir kart seç.',true);return render()}
   if(UI.staged.length){say('Önce hazırladığın grupları yere aç ya da geri al.',true);return render()}
-  const id=sc[0].id; UI.sel=new Set(); say(''); await act('discard',{cardId:id});
+  if(G().claim){say('Diğer oyuncular yerdeki kart için karar veriyor. Birkaç saniye sonra at.',true);return render()}
+  const id=sc[0].id;
+  if(islekClient(sc[0])&&UI.confirmThrow!==id){ UI.confirmThrow=id; say(`Bu kart yerdeki bir pere işlenebilir. Atarsan ${E.PENALTY} ceza puanı ve 1 çip kasaya. Yine de atmak için tekrar bas.`,true); return render(); }
+  UI.confirmThrow=null; UI.sel=new Set(); say(''); await act('discard',{cardId:id});
 }
 async function isle(meldId){
   const sc=selCards(); if(sc.length!==1) return;
-  UI.sel=new Set(); say(''); await act('isle',{cardId:sc[0].id,meldId});
+  const c=sc[0], m=G().melds.find(x=>x.id===meldId); if(!m) return;
+  const a=isleOk(m,c), b=swapOk(m,c);
+  if(a&&b){ UI.choice={meldId,cardId:c.id}; UI.modal='choice'; return render(); }
+  UI.sel=new Set(); say(''); await act(b?'swap':'isle',{cardId:c.id,meldId});
 }
 function hint(){
   const hand=G().hand; let ids=[];
   if(isFinal()){const p=E.finalPlan(hand,G().takenId); if(p) ids=p.groups.flat().map(c=>c.id);}
   else if(!meP().opened){const g=E.findTask(hand,TASKS[G().handIdx].req,allowJTask()); if(g) ids=g.flatMap(x=>x.cards.map(c=>c.id));}
-  else ids=hand.filter(c=>G().melds.some(m=>E.tryAdd(m,c))).map(c=>c.id);
+  else ids=hand.filter(c=>G().melds.some(m=>isleOk(m,c)||swapOk(m,c))).map(c=>c.id);
   UI.hint=new Set(ids); say(ids.length?'Yeşil çerçeveli kartlar işine yarayabilir.':'Şu an elinle yapılabilecek bir hamle görünmüyor.'); render();
 }
 
@@ -516,7 +641,9 @@ document.addEventListener('keydown',e=>{
   if((e.key==='Enter'||e.key===' ')&&e.target.matches('.meld.target')){e.preventDefault();isle(+e.target.dataset.meld)}
   if(e.key==='Escape'&&UI.modal){ if(UI.modal==='result') UI.dismissed=G().handIdx; UI.modal=null; UI.ask=null; render(); }
 });
+document.addEventListener('pointerdown',unlockAudio,{passive:true});
 document.addEventListener('click',async e=>{
+  unlockAudio();
   const t=e.target;
   const un=t.closest('[data-unstage]'); if(un){UI.staged.splice(+un.dataset.unstage,1);say('Grup geri alındı.');return render()}
   const kick=t.closest('[data-kick]'); if(kick){return act('kick',{seat:+kick.dataset.kick})}
@@ -536,6 +663,11 @@ document.addEventListener('click',async e=>{
         catch(err){ const r=document.createRange(); r.selectNodeContents(el); const s=getSelection(); s.removeAllRanges(); s.addRange(r); toast('Bağlantı seçildi, kopyalayabilirsin.'); }
         return; }
       case 'options': UI.modal='options'; UI.ask=null; return render();
+      case 'claim-take': return G().cur===G().me?act('take'):act('claim',{take:true});
+      case 'claim-pass': return act('claim',{take:false});
+      case 'stock-pass': say(''); return act('draw');
+      case 'choice-isle': case 'choice-swap': { const ch=UI.choice; UI.choice=null; UI.modal=null; UI.sel=new Set(); say('');
+        if(ch) await act(a.dataset.act==='choice-swap'?'swap':'isle',{cardId:ch.cardId,meldId:ch.meldId}); return render(); }
       case 'ask-cancel': UI.ask=null; return render();
       case 'do-close': { const r=await act('close'); if(!r.err) endSession('Oturumu sonlandırdın. Oda kapatıldı.'); return; }
       case 'do-leave': { const r=await act('leave'); if(!r.err) endSession('Odadan ayrıldın.'); return; }
@@ -545,7 +677,7 @@ document.addEventListener('click',async e=>{
       case 'scores': UI.modal='scores'; return render();
       case 'showres': UI.modal='result'; return render();
       case 'hideres': UI.dismissed=G().handIdx; UI.modal=null; return render();
-      case 'close': if(UI.modal==='result') UI.dismissed=G().handIdx; UI.modal=null; UI.ask=null; return render();
+      case 'close': if(UI.modal==='result') UI.dismissed=G().handIdx; UI.modal=null; UI.ask=null; UI.choice=null; return render();
       case 'next': UI.modal=null; return act('next');
       case 'lobby': UI.modal=null; return act('lobby');
       case 'stock': if(isMyTurn()&&G().phase==='draw'){ say(''); return act('draw'); } return;
@@ -560,13 +692,19 @@ document.addEventListener('click',async e=>{
   }
   const md=t.closest('[data-meld]'); if(md&&md.classList.contains('target')) return isle(+md.dataset.meld);
   const hc=t.closest('.hand [data-cid]');
-  if(hc&&V&&V.game){const id=+hc.dataset.cid; if(UI.sel.has(id)) UI.sel.delete(id); else UI.sel.add(id); UI.msg=''; render();}
+  if(hc&&V&&V.game){const id=+hc.dataset.cid; if(UI.sel.has(id)) UI.sel.delete(id); else UI.sel.add(id); UI.msg=''; UI.confirmThrow=null; render();}
 });
 
 /* ---------- Başlat ---------- */
 sess=loadSess();
 if(sess&&urlCode()&&urlCode()!==sess.code) sess=null;
 if(sess&&!urlCode()) history.replaceState(null,'',`/?oda=${sess.code}`);
+setInterval(()=>{
+  if(!UI.claimEnd) return;
+  const left=Math.max(0,UI.claimEnd-Date.now());
+  document.querySelectorAll('[data-cd]').forEach(e=>{e.textContent=Math.ceil(left/1000)});
+  document.querySelectorAll('[data-cdbar]').forEach(e=>{e.style.width=(left/UI.claimTotal*100)+'%'});
+},200);
 applyPref(); render(); if(sess) connect();
 </script>
 </body>
