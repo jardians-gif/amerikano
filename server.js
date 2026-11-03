@@ -51,6 +51,15 @@ function broadcast(room){
   const set=clients.get(room.code); if(!set) return;
   for(const c of set){ try{ c.res.write(`data: ${JSON.stringify(view(room,c.token))}\n\n`); }catch(e){} }
 }
+function sendClosed(c,reason){ try{ c.res.write(`event: closed\ndata: ${JSON.stringify({reason})}\n\n`); c.res.end(); }catch(e){} }
+// Tek bir oyuncunun bağlantılarını kapatır (ayrıldı ya da çıkarıldı)
+function kickClient(code,token,reason){ const set=clients.get(code); if(!set) return; for(const c of [...set]) if(c.token===token){ sendClosed(c,reason); set.delete(c); } }
+// Odayı herkes için kapatır ve siler
+function closeRoom(code,reason){
+  const set=clients.get(code); if(set) for(const c of set) sendClosed(c,reason);
+  clients.delete(code); clearTimeout(timers.get(code)); timers.delete(code);
+  delete rooms[code]; saveSoon();
+}
 function changed(room){ room.touched=Date.now(); broadcast(room); saveSoon(); scheduleBot(room); }
 
 function scheduleBot(room){
@@ -79,13 +88,27 @@ function handleAct(room,token,b){
       if(!isHost) return {err:'Yetkin yok.'};
       if(S&&!S.gameOver) return {err:'Oyun sürerken çıkarılamaz. "Bota devret" kullan.'};
       const i=+b.seat; if(!(i>0&&i<room.seats.length)) return {err:'Geçersiz oyuncu.'};
-      room.seats.splice(i,1); return {ok:true};
+      const [gone]=room.seats.splice(i,1); kickClient(room.code,gone.token,'Oda sahibi seni odadan çıkardı.'); return {ok:true};
     }
     case 'leave': {
-      if(S&&!S.gameOver) return {err:'Oyun sürerken çıkamazsın.'};
-      if(isHost) return {err:'Odayı kuran çıkamaz.'};
-      room.seats=room.seats.filter(s=>s.token!==token); return {ok:true};
+      if(isHost) return {err:'Oda sahibi ayrılamaz. Odayı kapatmak için "Mevcut oturumu sonlandır"ı kullan.'};
+      if(S&&!S.gameOver){
+        const p=S.players.find(p=>p.token===token);
+        if(p){ p.bot=true; p.takeover=false; p.token=null; S.log.unshift(`${p.name} oyundan ayrıldı, yerine bilgisayar oynuyor.`); }
+      }
+      room.seats=room.seats.filter(s=>s.token!==token);
+      kickClient(room.code,token,'Odadan ayrıldın.');
+      return {ok:true};
     }
+    case 'close':
+      if(!isHost) return {err:'Oturumu sadece oda sahibi sonlandırabilir.'};
+      closeRoom(room.code,'Oda sahibi oturumu sonlandırdı. Oda kapatıldı.');
+      return {ok:true,gone:true};
+    case 'abort':
+      if(!isHost) return {err:'Oyunu sadece oda sahibi bitirebilir.'};
+      if(!S||S.gameOver) return {err:'Süren bir oyun yok.'};
+      clearTimeout(timers.get(room.code)); timers.delete(room.code);
+      room.S=null; return {ok:true};
     case 'start': {
       if(!isHost) return {err:'Oyunu odayı kuran başlatır.'};
       if(S&&!S.gameOver) return {err:'Oyun zaten sürüyor.'};
@@ -164,6 +187,7 @@ const server=http.createServer(async(req,res)=>{
         if(!room.seats.some(s=>s.token===b.token)) return send(res,403,{err:'Bu odada değilsin.'});
         const r=handleAct(room,b.token,b);
         if(r.err) return send(res,400,r);
+        if(r.gone) return send(res,200,{ok:true});
         changed(room); return send(res,200,{ok:true});
       }
       return send(res,404,{err:'Bulunamadı'});

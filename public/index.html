@@ -146,6 +146,20 @@ table.sc td.best{color:var(--good)}
 .mini .card{width:24px;height:34px;font-size:10px}
 .mini .card .cc,.mini .card.joker .jk{display:none}
 .mini .card.joker .jstar{font-size:1.1em}
+/* Seçenekler */
+body.big{--cw:66px;--ch:94px}
+@media (max-width:640px){body.big{--cw:50px;--ch:71px}}
+.opt-row{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}
+.opt-row .lbl{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 180px}
+.opt-row .lbl small{color:var(--muted);font-size:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{background:none;border:none;padding:7px 11px;cursor:pointer;font-weight:600;font-size:13px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--brass);color:var(--brass-ink)}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn.danger.solid{background:var(--bad);color:#2a0a07}
+.confirm{border:1px solid var(--bad);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:rgba(239,125,114,.08)}
+.confirm p{margin:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -163,7 +177,12 @@ const esc=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const SKEY='amerikano-online';
 
 let sess=null, V=null, es=null, connOk=true, toastT=null;
-const UI={sel:new Set(),staged:[],sort:'suit',msg:'',err:false,hint:new Set(),modal:null,dismissed:null,homeErr:''};
+const UI={sel:new Set(),staged:[],sort:'suit',msg:'',err:false,hint:new Set(),modal:null,dismissed:null,homeErr:'',ask:null};
+const PREF={sort:'suit',big:false,vibrate:true};
+try{Object.assign(PREF,JSON.parse(localStorage.getItem(SKEY+'-prefs')||'{}'))}catch(e){}
+UI.sort=PREF.sort==='rank'?'rank':'suit';
+function savePref(){PREF.sort=UI.sort;try{localStorage.setItem(SKEY+'-prefs',JSON.stringify(PREF))}catch(e){}}
+function applyPref(){document.body.classList.toggle('big',!!PREF.big)}
 function loadSess(){try{return JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){return null}}
 function saveSess(){try{localStorage.setItem(SKEY,JSON.stringify(sess))}catch(e){}}
 function lastName(){try{return localStorage.getItem(SKEY+'-name')||''}catch(e){return ''}}
@@ -179,7 +198,7 @@ async function api(path,data){
 }
 async function act(type,extra={}){
   const r=await api('/api/act',{code:sess.code,token:sess.token,type,...extra});
-  if(r.err){ say(r.err,true); render(); }
+  if(r.err){ say(r.err,true); if(!V||!V.game||UI.modal) toast(r.err); render(); }
   return r;
 }
 function toast(t){const f=document.getElementById('float');f.innerHTML=`<div class="toast">${esc(t)}</div>`;clearTimeout(toastT);toastT=setTimeout(()=>{f.innerHTML='';},3500)}
@@ -188,6 +207,7 @@ function connect(){
   if(es) es.close();
   es=new EventSource(`/api/events?code=${encodeURIComponent(sess.code)}&token=${encodeURIComponent(sess.token)}`);
   es.onmessage=ev=>{ connOk=true; const prev=V; V=JSON.parse(ev.data); onView(prev); render(); };
+  es.addEventListener('closed',ev=>{ let r=''; try{r=JSON.parse(ev.data).reason}catch(e){} endSession(r||'Oturum sona erdi.'); });
   es.onerror=async()=>{
     connOk=false; render();
     if(es.readyState===2){ // kapandı: oda silinmiş ya da odadan çıkarıldın
@@ -196,16 +216,21 @@ function connect(){
     }
   };
 }
+function endSession(msg){
+  if(es){es.close(); es=null;}
+  sess=null; saveSess(); V=null; connOk=true; UI.modal=null; UI.ask=null; UI.homeErr=msg;
+  history.replaceState(null,'','/'); render();
+}
 function onView(prev){
   const g=V.game;
-  if(!g){ UI.staged=[]; UI.sel=new Set(); return; }
+  if(!g){ UI.staged=[]; UI.sel=new Set(); if(UI.modal==='scores'||UI.modal==='result') UI.modal=null; return; }
   const ids=new Set(g.hand.map(c=>c.id));
   UI.staged=UI.staged.filter(gr=>gr.every(id=>ids.has(id)));
   UI.sel=new Set([...UI.sel].filter(id=>ids.has(id)&&!UI.staged.flat().includes(id)));
   const pg=prev&&prev.game;
   const turnKey=g.handIdx+':'+g.turnsTaken;
   if(pg&&(pg.handIdx+':'+pg.turnsTaken)!==turnKey){ UI.hint=new Set(); if(g.cur!==g.me){UI.msg='';UI.staged=[];} }
-  if(pg&&pg.cur!==g.me&&g.cur===g.me&&g.phase==='draw'){ UI.msg=''; try{navigator.vibrate&&navigator.vibrate(60)}catch(e){} }
+  if(pg&&pg.cur!==g.me&&g.cur===g.me&&g.phase==='draw'){ UI.msg=''; if(PREF.vibrate) try{navigator.vibrate&&navigator.vibrate(60)}catch(e){} }
   if(g.phase==='over'&&UI.dismissed!==g.handIdx&&!UI.modal) UI.modal='result';
   if(g.phase!=='over'&&UI.modal==='result') UI.modal=null;
 }
@@ -247,10 +272,10 @@ function lobbyHTML(){
   const opt=(v,cur,l)=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${l}</option>`;
   const bots=Math.max(0,c.n-V.seats.length);
   const total=c.decks*52+c.jokers, short=c.n*c.handSize+1+c.n>total;
-  return `<div class="top"><h1 class="logo">Ameri<span>kano</span></h1><div class="tools"><button class="btn sm" data-act="rules">Kurallar</button>${V.isHost?'':`<button class="btn sm" data-act="leave">Odadan çık</button>`}</div></div>
+  return `<div class="top"><h1 class="logo">Ameri<span>kano</span></h1><div class="tools"><button class="btn sm" data-act="rules">Kurallar</button><button class="btn sm" data-act="options">Seçenekler</button></div></div>
   <div class="panel">
     <span class="muted">Oda kodu</span><div class="bigcode">${V.code}</div>
-    <div class="share"><code id="link">${esc(link)}</code><button class="btn sm" data-act="copy">Bağlantıyı kopyala</button></div>
+    <div class="share"><code id="link">${esc(link)}</code><button class="btn sm" data-act="copy" data-copy="link">Bağlantıyı kopyala</button></div>
     <p class="muted" style="margin:0">Arkadaşların bu bağlantıyı açsın ya da ana sayfada kodu girsin.</p>
   </div>
   <div class="panel">
@@ -335,7 +360,7 @@ function gameHTML(){
   const canGroup=playing&&canMeldNow()&&(isFinal()||!meP().opened||canLayNew());
   return `<div class="top">
     <div class="task"><span class="hand-no">El ${g.handIdx+1}/11</span><span class="task-name">${esc(t.name)}</span><span class="muted" style="font-size:12px">${isFinal()?'Joker serbest':(allowJTask()?'Görevde joker serbest':'Görevde joker yasak')}</span></div>
-    <div class="tools"><button class="btn sm" data-act="scores">Puanlar</button><button class="btn sm" data-act="rules">Kurallar</button>${g.phase==='over'?'<button class="btn sm" data-act="showres">El sonucu</button>':''}</div>
+    <div class="tools"><button class="btn sm" data-act="scores">Puanlar</button><button class="btn sm" data-act="rules">Kurallar</button><button class="btn sm" data-act="options">Seçenekler</button>${g.phase==='over'?'<button class="btn sm" data-act="showres">El sonucu</button>':''}</div>
   </div>
   <div class="opps">${opps}</div>
   <div class="table">
@@ -404,10 +429,36 @@ function resultHTML(){
       ${g.gameOver?'<button class="btn primary" data-act="scores">Sonuçları gör</button>':(V.isHost?'<button class="btn primary" data-act="next">Sonraki el</button>':'<span class="muted" style="align-self:center">Oda sahibi sonraki eli başlatacak…</span>')}
     </div></div>`;
 }
+function optionsHTML(){
+  const seg=(key,opts)=>`<div class="seg" role="group">${opts.map(([v,l])=>`<button data-pref="${key}" data-val="${v}" class="${String(key==='sort'?UI.sort:PREF[key])===String(v)?'on':''}" aria-pressed="${String(key==='sort'?UI.sort:PREF[key])===String(v)}">${l}</button>`).join('')}</div>`;
+  const inGame=!!(V.game&&!V.game.gameOver);
+  const link=`${location.origin}/?oda=${V.code}`;
+  const asks={
+    close:{q:'Oda herkes için kapanacak. Oyun ve puanlar silinecek, herkes ana sayfaya dönecek. Emin misin?',yes:'Evet, oturumu sonlandır'},
+    abort:{q:'Süren oyun bitirilip lobiye dönülecek. Bu oyunun puanları silinecek. Oyuncular odada kalır.',yes:'Evet, oyunu bitir'},
+    leave:{q:inGame?'Odadan ayrılırsan yerine bilgisayar oynar ve bu oyuna geri dönemezsin.':'Odadaki yerin boşalacak.',yes:'Evet, ayrıl'},
+  };
+  const confirm=UI.ask?`<div class="confirm"><p>${asks[UI.ask].q}</p><div class="modal-actions"><button class="btn" data-act="ask-cancel">Vazgeç</button><button class="btn danger solid" data-act="do-${UI.ask}">${asks[UI.ask].yes}</button></div></div>`:'';
+  return `<div class="modal" role="dialog" aria-label="Seçenekler"><h2>Seçenekler</h2>
+  <h3>Görünüm</h3>
+  <div class="opt-row"><span class="lbl">Kart dizilişi</span>${seg('sort',[['suit','Simgeye göre'],['rank','Sayıya göre']])}</div>
+  <div class="opt-row"><span class="lbl">Kart boyutu</span>${seg('big',[['false','Normal'],['true','Büyük']])}</div>
+  <div class="opt-row"><span class="lbl">Sıra bana gelince titret<small>iPhone'da tarayıcı titreşimi desteklemez.</small></span>${seg('vibrate',[['true','Açık'],['false','Kapalı']])}</div>
+  <h3>Oda</h3>
+  <div class="opt-row"><span class="lbl">Oda kodu: <b style="color:var(--brass);letter-spacing:.12em">${V.code}</b><small id="opt-link" style="word-break:break-all">${esc(link)}</small></span><button class="btn sm" data-act="copy" data-copy="opt-link">Bağlantıyı kopyala</button></div>
+  <h3>Oturum</h3>
+  ${V.isHost?`
+    ${inGame?`<div class="opt-row"><span class="lbl">Oyunu bitir, lobiye dön<small>Oyuncular odada kalır, yeni oyun başlatabilirsin.</small></span><button class="btn danger" data-ask="abort">Oyunu bitir</button></div>`:''}
+    <div class="opt-row"><span class="lbl">Mevcut oturumu sonlandır<small>Oda herkes için kapanır, oyun silinir.</small></span><button class="btn danger" data-ask="close">Odayı kapat</button></div>`
+  :`<div class="opt-row"><span class="lbl">Odadan ayrıl<small>${inGame?'Yerine bilgisayar oynar.':'Odadaki yerin boşalır.'}</small></span><button class="btn danger" data-ask="leave">Ayrıl</button></div>`}
+  ${confirm}
+  <div class="modal-actions"><button class="btn primary" data-act="close">Kapat</button></div></div>`;
+}
 function renderModal(){
   const el=document.getElementById('modal'), m=UI.modal;
-  if(!m||!sess||!V||(m!=='rules'&&!V.game)){ el.innerHTML=m==='rules'&&sess&&V?`<div class="modal-bg">${rulesHTML()}</div>`:''; return; }
-  el.innerHTML=`<div class="modal-bg">${{rules:rulesHTML,scores:scoresHTML,result:resultHTML}[m]()}</div>`;
+  if(!m||!sess||!V||((m==='scores'||m==='result')&&!V.game)){ el.innerHTML=''; return; }
+  el.innerHTML=`<div class="modal-bg">${{rules:rulesHTML,scores:scoresHTML,result:resultHTML,options:optionsHTML}[m]()}</div>`;
+  if(m==='options'&&UI.ask) el.querySelector('.confirm')?.scrollIntoView({block:'nearest'});
 }
 
 /* ---------- Eylemler ---------- */
@@ -463,29 +514,38 @@ document.addEventListener('change',e=>{ if(e.target.closest('.form')||e.target.i
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&(e.target.id==='h-code'||e.target.id==='h-name')){ e.preventDefault(); (document.getElementById('h-code').value.trim()?join:create)(); }
   if((e.key==='Enter'||e.key===' ')&&e.target.matches('.meld.target')){e.preventDefault();isle(+e.target.dataset.meld)}
-  if(e.key==='Escape'&&UI.modal){ if(UI.modal==='result') UI.dismissed=G().handIdx; UI.modal=null; render(); }
+  if(e.key==='Escape'&&UI.modal){ if(UI.modal==='result') UI.dismissed=G().handIdx; UI.modal=null; UI.ask=null; render(); }
 });
 document.addEventListener('click',async e=>{
   const t=e.target;
   const un=t.closest('[data-unstage]'); if(un){UI.staged.splice(+un.dataset.unstage,1);say('Grup geri alındı.');return render()}
   const kick=t.closest('[data-kick]'); if(kick){return act('kick',{seat:+kick.dataset.kick})}
   const to=t.closest('[data-takeover]'); if(to){return act('takeover',{seat:+to.dataset.takeover})}
+  const pf=t.closest('[data-pref]');
+  if(pf){ const k=pf.dataset.pref, v=pf.dataset.val;
+    if(k==='sort') UI.sort=v; else PREF[k]=v==='true';
+    savePref(); applyPref(); return render(); }
+  const ask=t.closest('[data-ask]'); if(ask){ UI.ask=ask.dataset.ask; return render(); }
   const a=t.closest('[data-act]');
   if(a){
     switch(a.dataset.act){
       case 'create': return create();
       case 'join': return join();
-      case 'copy': { const link=document.getElementById('link').textContent;
+      case 'copy': { const el=document.getElementById(a.dataset.copy||'link'); const link=el.textContent;
         try{ await navigator.clipboard.writeText(link); toast('Bağlantı kopyalandı.'); }
-        catch(err){ const r=document.createRange(); r.selectNodeContents(document.getElementById('link')); const s=getSelection(); s.removeAllRanges(); s.addRange(r); toast('Bağlantı seçildi, kopyalayabilirsin.'); }
+        catch(err){ const r=document.createRange(); r.selectNodeContents(el); const s=getSelection(); s.removeAllRanges(); s.addRange(r); toast('Bağlantı seçildi, kopyalayabilirsin.'); }
         return; }
-      case 'leave': { await act('leave'); sess=null; saveSess(); V=null; es&&es.close(); history.replaceState(null,'','/'); return render(); }
+      case 'options': UI.modal='options'; UI.ask=null; return render();
+      case 'ask-cancel': UI.ask=null; return render();
+      case 'do-close': { const r=await act('close'); if(!r.err) endSession('Oturumu sonlandırdın. Oda kapatıldı.'); return; }
+      case 'do-leave': { const r=await act('leave'); if(!r.err) endSession('Odadan ayrıldın.'); return; }
+      case 'do-abort': { UI.ask=null; UI.modal=null; const r=await act('abort'); if(!r.err) toast('Oyun bitirildi, lobiye dönüldü.'); return render(); }
       case 'start': return act('start');
       case 'rules': UI.modal='rules'; return render();
       case 'scores': UI.modal='scores'; return render();
       case 'showres': UI.modal='result'; return render();
       case 'hideres': UI.dismissed=G().handIdx; UI.modal=null; return render();
-      case 'close': if(UI.modal==='result') UI.dismissed=G().handIdx; UI.modal=null; return render();
+      case 'close': if(UI.modal==='result') UI.dismissed=G().handIdx; UI.modal=null; UI.ask=null; return render();
       case 'next': UI.modal=null; return act('next');
       case 'lobby': UI.modal=null; return act('lobby');
       case 'stock': if(isMyTurn()&&G().phase==='draw'){ say(''); return act('draw'); } return;
@@ -494,7 +554,7 @@ document.addEventListener('click',async e=>{
       case 'stage': return stage();
       case 'open': return openGroups();
       case 'clear': UI.sel=new Set(); return render();
-      case 'sort': UI.sort=UI.sort==='suit'?'rank':'suit'; return render();
+      case 'sort': UI.sort=UI.sort==='suit'?'rank':'suit'; savePref(); return render();
       case 'hint': return hint();
     }
   }
@@ -507,7 +567,7 @@ document.addEventListener('click',async e=>{
 sess=loadSess();
 if(sess&&urlCode()&&urlCode()!==sess.code) sess=null;
 if(sess&&!urlCode()) history.replaceState(null,'',`/?oda=${sess.code}`);
-render(); if(sess) connect();
+applyPref(); render(); if(sess) connect();
 </script>
 </body>
 </html>

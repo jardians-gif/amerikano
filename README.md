@@ -21,6 +21,10 @@ Sunucu açılınca iki adres yazar:
 3. Oda sahibi oyuncu sayısını seçer, eksik koltuklara bilgisayar oturur. **Oyunu başlat**'a basar.
 4. Her el bitince oda sahibi **Sonraki el**'e basar.
 
+**Seçenekler** düğmesinden kart dizilişi, kart boyutu ve titreşim ayarlanır, oda bağlantısı kopyalanır.
+Oda sahibi buradan süren oyunu bitirip lobiye dönebilir ya da **Mevcut oturumu sonlandır** ile odayı herkes için kapatabilir.
+Diğer oyuncular buradan odadan ayrılabilir; oyun sürüyorsa yerine bilgisayar oynar.
+
 Bağlantısı kopan oyuncu sayfayı yeniden açınca kaldığı yerden devam eder.
 Uzun süre dönmezse oda sahibi onu **Bota devret** ile bilgisayara bırakabilir. Oyuncu geri gelince kontrolü geri alır.
 
