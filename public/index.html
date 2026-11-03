@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10302f">
+<title>Amerikano</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,700&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* Tek görünüm: koyu çuha masa. Telefona göre tasarlandı; üstte rakipler, ortada deste ve perler, altta el ve eylemler. */
+:root{
+  --felt:#10302f; --felt-2:#16403e;
+  --ink:#efe8d6; --muted:#a9b8ae; --line:rgba(239,232,214,.14);
+  --brass:#d9a64e; --brass-ink:#2a1d07;
+  --card:#fbf7ec; --card-edge:#d9cfb8; --card-ink:#1e1b17; --red:#b3242f;
+  --good:#7fcf9a; --warn:#f0b35a; --bad:#ef7d72;
+  --display:"Bodoni Moda","Didot",Georgia,serif;
+  --ui:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cw:56px; --ch:80px; --mw:34px; --mh:48px;
+  color-scheme:dark;
+}
+@media (max-width:640px){ :root{ --cw:42px; --ch:60px; --mw:27px; --mh:38px; } }
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:radial-gradient(120% 90% at 50% 40%,var(--felt-2),var(--felt) 70%) fixed;background-color:var(--felt);color:var(--ink);font-family:var(--ui);font-size:14px;line-height:1.4;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));padding-top:max(10px,env(safe-area-inset-top,0px));padding-bottom:max(24px,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+h1.logo{font-family:var(--display);font-weight:700;font-size:26px;margin:0}
+h1.logo span{color:var(--brass)}
+.btn{background:transparent;border:1px solid var(--line);padding:9px 13px;border-radius:9px;cursor:pointer;font-weight:600;font-size:14px;touch-action:manipulation}
+.btn.sm{padding:5px 9px;font-size:12px}
+.btn:hover{border-color:var(--brass)}
+.btn.primary{background:var(--brass);color:var(--brass-ink);border-color:var(--brass)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.primary:disabled{background:transparent;color:var(--ink);border-color:var(--line)}
+.muted{color:var(--muted)}
+.err{color:var(--bad)}
+input[type=text],select{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:10px;font:inherit;font-size:16px;width:100%}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600;min-width:0}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:13px}
+.panel{border:1px solid var(--line);border-radius:14px;padding:14px;background:rgba(0,0,0,.14);display:flex;flex-direction:column;gap:12px}
+.panel h2{font-family:var(--display);margin:0;font-size:22px}
+
+/* Giriş */
+.home{max-width:440px;margin:6vh auto 0;width:100%;display:flex;flex-direction:column;gap:14px}
+.home .tag{color:var(--muted);margin:-6px 0 4px}
+.row{display:flex;gap:8px;align-items:flex-end}
+.row>*{min-width:0}
+.code-in{text-transform:uppercase;letter-spacing:.3em;font-weight:700;text-align:center}
+
+/* Lobi */
+.bigcode{font-family:var(--display);font-size:44px;letter-spacing:.18em;color:var(--brass);line-height:1}
+.share{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.share code{background:rgba(0,0,0,.25);padding:7px 9px;border-radius:8px;word-break:break-all;font-size:12px;flex:1;min-width:0}
+.seats{display:flex;flex-direction:column;gap:6px}
+.seat{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
+.seat .nm{font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.dot.on{background:var(--good)}
+.badge{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;border:1px solid currentColor;color:var(--muted);white-space:nowrap}
+.badge.gold{color:var(--brass)} .badge.on{color:var(--good)} .badge.warn{color:var(--warn)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.form{grid-template-columns:1fr}}
+
+/* Oyun */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;justify-content:space-between}
+.task{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hand-no{font-variant-numeric:tabular-nums;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.task-name{background:var(--brass);color:var(--brass-ink);font-weight:700;padding:3px 10px;border-radius:999px;font-size:13px}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.opps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+@media (max-width:640px){.opps{grid-template-columns:1fr 1fr}}
+.opp{border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:rgba(0,0,0,.14);display:flex;flex-direction:column;gap:3px;min-width:0}
+.opp.active{border-color:var(--brass);box-shadow:0 0 0 1px var(--brass) inset}
+.opp-head{display:flex;gap:6px;align-items:center;min-width:0}
+.opp-name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.opp-meta{display:flex;flex-wrap:wrap;gap:3px 8px;align-items:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.table{display:grid;grid-template-columns:auto 1fr;gap:12px;border:1px solid var(--line);border-radius:14px;padding:10px;background:rgba(0,0,0,.12)}
+@media (max-width:640px){.table{grid-template-columns:1fr}}
+.piles{display:flex;gap:12px;align-items:flex-start}
+.pile{display:flex;flex-direction:column;gap:4px;align-items:center}
+.pile-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.stock{width:var(--cw);height:var(--ch);border-radius:7px;border:2px solid var(--card);background:repeating-linear-gradient(45deg,#b07a27 0 4px,#7c5418 4px 8px);cursor:pointer;position:relative;padding:0}
+.stock .cnt{position:absolute;inset:auto 0 4px 0;text-align:center;font-weight:700;color:var(--card);font-size:12px;text-shadow:0 1px 2px #000}
+.slot{width:var(--cw);height:var(--ch);border-radius:7px;border:1px dashed var(--line);display:grid;place-items:center;color:var(--muted);font-size:11px}
+.glow{box-shadow:0 0 0 3px var(--brass),0 0 14px rgba(217,166,78,.6)}
+.melds{display:flex;flex-direction:column;gap:6px;min-width:0}
+.owner-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.owner-lbl{font-size:12px;font-weight:700;color:var(--muted);min-width:56px}
+.meld{display:flex;padding:3px 5px 3px 3px;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.18)}
+.meld.target{cursor:pointer;border-color:var(--brass);background:rgba(217,166,78,.14)}
+.meld .card{width:var(--mw);height:var(--mh);margin-right:-11px;font-size:12px}
+@media (max-width:640px){.meld .card{font-size:11px;margin-right:-9px}}
+.meld .card:last-child{margin-right:0}
+.meld .card .cc{display:none}
+.card{width:var(--cw);height:var(--ch);border-radius:7px;background:var(--card);color:var(--card-ink);border:1px solid var(--card-edge);position:relative;flex:none;padding:0;box-shadow:0 1px 2px rgba(0,0,0,.35);font-family:var(--display);font-weight:700;transition:transform .12s ease;touch-action:manipulation}
+.card.red{color:var(--red)}
+.card .cr{position:absolute;top:3px;left:4px;font-size:1.15em;line-height:1}
+.card .cs{position:absolute;top:calc(3px + 1.1em);left:4px;font-size:.95em;line-height:1}
+.card .cc{position:absolute;right:5px;bottom:4px;font-size:1.8em;line-height:1}
+.card.joker{background:linear-gradient(160deg,var(--card),#f1e2bd);color:#6b3f8c}
+.card.joker .jk{position:absolute;top:4px;left:0;right:0;text-align:center;font-family:var(--ui);font-size:.55em;letter-spacing:.06em}
+.card.joker .jstar{position:absolute;inset:0;display:grid;place-items:center;font-size:1.7em}
+.card.joker .rep{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-family:var(--ui);font-size:.7em;color:var(--card-ink)}
+.meld .card.joker .jk{display:none}
+.meld .card.joker .jstar{font-size:1.1em;place-items:start center;padding-top:3px}
+.hand .card{cursor:pointer;font-size:15px}
+@media (max-width:640px){.hand .card{font-size:13px}}
+.hand .card.sel{transform:translateY(-9px);box-shadow:0 0 0 2px var(--brass),0 6px 10px rgba(0,0,0,.4)}
+.hand .card.hint{box-shadow:0 0 0 2px var(--good)}
+.hand .card.taken::after{content:"yerden";position:absolute;bottom:-14px;left:0;right:0;text-align:center;font-family:var(--ui);font-size:10px;color:var(--muted);font-weight:500}
+.status{border-left:3px solid var(--brass);padding:7px 10px;background:rgba(0,0,0,.2);border-radius:0 8px 8px 0;font-weight:500}
+.status.mine{background:rgba(217,166,78,.16)}
+.me-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.staged{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sg{display:flex;align-items:center;gap:4px;border:1px dashed var(--brass);border-radius:8px;padding:3px}
+.sg .meld{border:none;background:none;padding:0}
+.x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;padding:0 6px}
+.hand{display:flex;flex-wrap:wrap;gap:5px;padding:12px 0 16px;min-height:calc(var(--ch) + 30px)}
+.actions{display:grid;grid-template-columns:repeat(4,auto);gap:8px;justify-content:start}
+@media (max-width:640px){.actions{grid-template-columns:1fr 1fr}}
+.log{border-top:1px solid var(--line);padding-top:8px;font-size:12px;color:var(--muted);max-height:130px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.log div:first-child{color:var(--ink)}
+.conn{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom,0px));background:var(--bad);color:#2a0a07;font-weight:700;padding:6px 12px;border-radius:999px;font-size:12px;z-index:60}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top,0px));background:var(--felt);border:1px solid var(--bad);color:var(--ink);padding:8px 14px;border-radius:10px;z-index:70;max-width:calc(100% - 24px);font-size:13px}
+
+/* Modal */
+.modal-bg{position:fixed;inset:0;background:rgba(4,14,13,.74);display:grid;place-items:center;z-index:50;padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.modal{background:var(--felt);border:1px solid var(--brass);border-radius:14px;padding:16px;width:min(640px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.modal h2{font-family:var(--display);margin:0;font-size:22px;text-wrap:balance}
+.modal h3{margin:6px 0 0;font-size:13px;color:var(--brass);letter-spacing:.06em;text-transform:uppercase}
+.modal ul,.modal ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:3px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.scroll-x{overflow-x:auto}
+table.sc{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
+table.sc th,table.sc td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.sc th:first-child,table.sc td:first-child{text-align:left}
+table.sc tfoot td{font-weight:700;border-top:1px solid var(--brass)}
+table.sc td.best{color:var(--good)}
+.res-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:6px 0}
+.res-row .nm{font-weight:700;min-width:84px}
+.res-row .pt{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700}
+.mini{display:flex;flex-wrap:wrap;gap:3px}
+.mini .card{width:24px;height:34px;font-size:10px}
+.mini .card .cc,.mini .card.joker .jk{display:none}
+.mini .card.joker .jstar{font-size:1.1em}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="modal"></div>
+<div id="float"></div>
+<script src="/engine.js"></script>
+<script>
+"use strict";
+const E=window.Engine;
+const {SUITS,SUIT_SYM,RANK_LBL,TASKS}=E;
+const IS_RED={H:true,D:true};
+const esc=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+const SKEY='amerikano-online';
+
+let sess=null, V=null, es=null, connOk=true, toastT=null;
+const UI={sel:new Set(),staged:[],sort:'suit',msg:'',err:false,hint:new Set(),modal:null,dismissed:null,homeErr:''};
+function loadSess(){try{return JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){return null}}
+function saveSess(){try{localStorage.setItem(SKEY,JSON.stringify(sess))}catch(e){}}
+function lastName(){try{return localStorage.getItem(SKEY+'-name')||''}catch(e){return ''}}
+function setLastName(n){try{localStorage.setItem(SKEY+'-name',n)}catch(e){}}
+const urlCode=()=>(new URLSearchParams(location.search).get('oda')||'').toUpperCase();
+
+async function api(path,data){
+  try{
+    const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    const j=await r.json().catch(()=>({err:'Sunucu yanıtı okunamadı.'}));
+    return r.ok?j:{err:j.err||'Bir hata oluştu.'};
+  }catch(e){ return {err:'Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.'}; }
+}
+async function act(type,extra={}){
+  const r=await api('/api/act',{code:sess.code,token:sess.token,type,...extra});
+  if(r.err){ say(r.err,true); render(); }
+  return r;
+}
+function toast(t){const f=document.getElementById('float');f.innerHTML=`<div class="toast">${esc(t)}</div>`;clearTimeout(toastT);toastT=setTimeout(()=>{f.innerHTML='';},3500)}
+
+function connect(){
+  if(es) es.close();
+  es=new EventSource(`/api/events?code=${encodeURIComponent(sess.code)}&token=${encodeURIComponent(sess.token)}`);
+  es.onmessage=ev=>{ connOk=true; const prev=V; V=JSON.parse(ev.data); onView(prev); render(); };
+  es.onerror=async()=>{
+    connOk=false; render();
+    if(es.readyState===2){ // kapandı: oda silinmiş ya da odadan çıkarıldın
+      es.close(); UI.homeErr='Odaya bağlanılamadı. Oda kapanmış ya da odadan çıkarılmış olabilirsin.';
+      sess=null; saveSess(); V=null; connOk=true; history.replaceState(null,'','/'); render();
+    }
+  };
+}
+function onView(prev){
+  const g=V.game;
+  if(!g){ UI.staged=[]; UI.sel=new Set(); return; }
+  const ids=new Set(g.hand.map(c=>c.id));
+  UI.staged=UI.staged.filter(gr=>gr.every(id=>ids.has(id)));
+  UI.sel=new Set([...UI.sel].filter(id=>ids.has(id)&&!UI.staged.flat().includes(id)));
+  const pg=prev&&prev.game;
+  const turnKey=g.handIdx+':'+g.turnsTaken;
+  if(pg&&(pg.handIdx+':'+pg.turnsTaken)!==turnKey){ UI.hint=new Set(); if(g.cur!==g.me){UI.msg='';UI.staged=[];} }
+  if(pg&&pg.cur!==g.me&&g.cur===g.me&&g.phase==='draw'){ UI.msg=''; try{navigator.vibrate&&navigator.vibrate(60)}catch(e){} }
+  if(g.phase==='over'&&UI.dismissed!==g.handIdx&&!UI.modal) UI.modal='result';
+  if(g.phase!=='over'&&UI.modal==='result') UI.modal=null;
+}
+
+/* ---------- Ekranlar ---------- */
+function render(){
+  const app=document.getElementById('app');
+  if(!sess) app.innerHTML=homeHTML();
+  else if(!V) app.innerHTML=`<div class="home"><h1 class="logo">Ameri<span>kano</span></h1><p class="muted">Odaya bağlanılıyor…</p></div>`;
+  else if(!V.game) app.innerHTML=lobbyHTML();
+  else app.innerHTML=gameHTML();
+  renderModal();
+  const f=document.getElementById('float');
+  if(sess&&!connOk&&!f.querySelector('.conn')) f.insertAdjacentHTML('beforeend','<div class="conn">Bağlantı koptu, yeniden bağlanılıyor…</div>');
+  if(connOk) f.querySelector('.conn')?.remove();
+}
+function homeHTML(){
+  const code=urlCode();
+  return `<div class="home">
+    <h1 class="logo">Ameri<span>kano</span></h1>
+    <p class="tag">Arkadaşlarınla telefondan oyna. Boş koltuklara bilgisayar oturur.</p>
+    ${UI.homeErr?`<p class="err">${esc(UI.homeErr)}</p>`:''}
+    <label class="f" for="h-name">Adın<input type="text" id="h-name" maxlength="16" autocomplete="nickname" value="${esc(lastName())}" placeholder="Örn. Ali"></label>
+    <div class="panel">
+      <h2>Odaya katıl</h2>
+      <div class="row"><label class="f" style="flex:1" for="h-code">Oda kodu<input type="text" id="h-code" class="code-in" maxlength="4" autocomplete="off" value="${esc(code)}" placeholder="ABCD"></label>
+      <button class="btn primary" data-act="join">Katıl</button></div>
+    </div>
+    <div class="panel">
+      <h2>Yeni oda kur</h2>
+      <p class="muted" style="margin:0">Odayı sen kurarsan ayarları sen seçer, oyunu sen başlatırsın.</p>
+      <button class="btn${code?'':' primary'}" data-act="create">Oda kur</button>
+    </div>
+  </div>`;
+}
+function cfgSummary(c){return `${c.n} kişi · ${c.decks} deste · ${c.jokers} joker · ${c.handSize} kart · ${c.startHand+1}. elden başla · ${{400:'hızlı',900:'normal',1500:'yavaş'}[c.speed]||''} bot`}
+function lobbyHTML(){
+  const c=V.cfg, link=`${location.origin}/?oda=${V.code}`;
+  const opt=(v,cur,l)=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${l}</option>`;
+  const bots=Math.max(0,c.n-V.seats.length);
+  const total=c.decks*52+c.jokers, short=c.n*c.handSize+1+c.n>total;
+  return `<div class="top"><h1 class="logo">Ameri<span>kano</span></h1><div class="tools"><button class="btn sm" data-act="rules">Kurallar</button>${V.isHost?'':`<button class="btn sm" data-act="leave">Odadan çık</button>`}</div></div>
+  <div class="panel">
+    <span class="muted">Oda kodu</span><div class="bigcode">${V.code}</div>
+    <div class="share"><code id="link">${esc(link)}</code><button class="btn sm" data-act="copy">Bağlantıyı kopyala</button></div>
+    <p class="muted" style="margin:0">Arkadaşların bu bağlantıyı açsın ya da ana sayfada kodu girsin.</p>
+  </div>
+  <div class="panel">
+    <h2>Oyuncular (${V.seats.length}/${c.n})</h2>
+    <div class="seats">${V.seats.map((s,i)=>`<div class="seat"><span class="dot${s.online?' on':''}"></span><span class="nm">${esc(s.name)}${s.me?' (sen)':''}</span>${s.host?'<span class="badge gold">Oda sahibi</span>':''}${V.isHost&&i>0?`<button class="btn sm" data-kick="${i}">Çıkar</button>`:''}</div>`).join('')}
+    ${bots?`<div class="seat"><span class="dot"></span><span class="nm muted">+ ${bots} bilgisayar oyuncu</span></div>`:''}</div>
+  </div>
+  <div class="panel">
+    <h2>Ayarlar</h2>
+    ${V.isHost?`<div class="form">
+      <label class="f" for="c-n">Oyuncu sayısı (eksikler bilgisayar)<select id="c-n">${[4,5,6,7,8].filter(v=>v>=V.seats.length).map(v=>opt(v,c.n,v+' kişi')).join('')}</select></label>
+      <label class="f" for="c-decks">Deste<select id="c-decks">${[2,3].map(v=>opt(v,c.decks,v+" deste (52'lik)")).join('')}</select></label>
+      <label class="f" for="c-jokers">Toplam joker<select id="c-jokers">${[2,4,6].map(v=>opt(v,c.jokers,v+' joker')).join('')}</select></label>
+      <label class="f" for="c-hs">Elde dağıtılan kart<select id="c-hs">${[10,11,12,13,14].map(v=>opt(v,c.handSize,v+' kart')).join('')}</select></label>
+      <label class="f" for="c-start">Başlangıç eli<select id="c-start">${TASKS.map((t,i)=>opt(i,c.startHand,(i+1)+'. '+esc(t.name))).join('')}</select></label>
+      <label class="f" for="c-speed">Bilgisayar hızı<select id="c-speed">${[[400,'Hızlı'],[900,'Normal'],[1500,'Yavaş']].map(([v,l])=>opt(v,c.speed,l)).join('')}</select></label>
+    </div>
+    <label class="check"><input type="checkbox" id="c-jisle" ${c.jokerIsle?'checked':''}> İlk 4 elde jokerin perlere işlenmesine izin ver (görevde yine yasak)</label>
+    ${short?`<p class="err" style="margin:0">${c.n} oyuncu × ${c.handSize} kart için ${total} kart yetmez. Deste sayısını artır ya da kart sayısını azalt.</p>`:''}
+    <button class="btn primary" data-act="start" ${short?'disabled':''}>Oyunu başlat</button>`
+    :`<p class="muted" style="margin:0">${esc(cfgSummary(c))}</p><p style="margin:0">Oda sahibinin oyunu başlatması bekleniyor…</p>`}
+  </div>`;
+}
+
+const G=()=>V.game;
+const meP=()=>G().players[G().me];
+const isMyTurn=()=>{const g=G();return g.phase!=='over'&&g.cur===g.me&&!meP().takeover};
+const isFinal=()=>!!TASKS[G().handIdx].final;
+const allowJTask=()=>G().handIdx>=4;
+const allowJIsle=()=>G().jokerIsle||G().handIdx>=4;
+const canMeldNow=()=>G().turnsTaken>=G().players.length;
+const canLayNew=()=>!isFinal()&&meP().opened&&G().turnsTaken>meP().openedAt;
+const handVisible=()=>{const st=new Set(UI.staged.flat());return G().hand.filter(c=>!st.has(c.id))};
+const selCards=()=>G().hand.filter(c=>UI.sel.has(c.id));
+const stagedCards=()=>UI.staged.map(ids=>ids.map(id=>G().hand.find(c=>c.id===id)));
+const total=p=>p.scores.reduce((a,b)=>a+b,0);
+function say(t,err=false){UI.msg=t;UI.err=err}
+
+function sortHand(h){
+  const sv=c=>c.j?99:SUITS.indexOf(c.s), rv=c=>c.j?99:(c.r===1?14:c.r);
+  return h.slice().sort(UI.sort==='suit'?(a,b)=>sv(a)-sv(b)||rv(a)-rv(b):(a,b)=>rv(a)-rv(b)||sv(a)-sv(b));
+}
+function cardHTML(c,{tag='div',cls='',rep='',attrs=''}={}){
+  if(c.j) return `<${tag} class="card joker ${cls}" data-cid="${c.id}" ${attrs} aria-label="Joker"><span class="jk">JOKER</span><span class="jstar">★</span>${rep?`<span class="rep">${rep}</span>`:''}</${tag}>`;
+  return `<${tag} class="card${IS_RED[c.s]?' red':''} ${cls}" data-cid="${c.id}" ${attrs} aria-label="${E.cardName(c)}"><span class="cr">${RANK_LBL(c.r)}</span><span class="cs">${SUIT_SYM[c.s]}</span><span class="cc">${SUIT_SYM[c.s]}</span></${tag}>`;
+}
+const meldItemsHTML=(items,type)=>items.map(it=>cardHTML(it.c,{rep:it.c.j?(type==='run'?RANK_LBL(it.r)+SUIT_SYM[it.s]:RANK_LBL(it.r)):''})).join('');
+
+function statusText(){
+  const g=G();
+  if(UI.msg) return `<span class="${UI.err?'err':''}">${esc(UI.msg)}</span>`;
+  if(g.phase==='over') return g.gameOver?'Oyun bitti.':'El bitti. Oda sahibi sonraki eli başlatacak.';
+  if(meP().takeover) return 'Bağlantın koptuğu için yerine bilgisayar oynuyor. Sayfayı yenileyince geri alırsın.';
+  const p=g.players[g.cur];
+  if(!isMyTurn()) return `${esc(p.name)} oynuyor…`;
+  if(g.phase==='draw') return 'Sıra sende! Desteden kart çek ya da yerdeki üst kartı al.';
+  if(!canMeldNow()) return 'İlk tur: yere açılamaz. Bir kart seçip at.';
+  if(isFinal()) return 'Final: elini gruplara ayır (Grup yap), en fazla 1 kart bırak ve "Elden bit"e bas. Ya da bir kart at.';
+  if(!meP().opened) return `Görev: ${esc(TASKS[g.handIdx].name)}. Kartları seç, "Grup yap" ile hazırla, sonra "Yere aç". Ya da bir kart at.`;
+  if(canLayNew()) return 'Kart seçip uyan pere dokunarak işle ya da "Grup yap" ile yeni küt/seri aç. Sonra bir kart at.';
+  return 'Bu tur açtın: sadece işleyebilirsin. Kart seçip uyan pere dokun, sonra bir kart at.';
+}
+function gameHTML(){
+  const g=G(), t=TASKS[g.handIdx], my=isMyTurn(), n=g.players.length;
+  const vis=sortHand(handVisible()); const sc=selCards(); const one=sc.length===1?sc[0]:null;
+  const playing=my&&g.phase==='play';
+  const canIsleSel=playing&&meP().opened&&!isFinal()&&one;
+  const order=[]; for(let k=1;k<n;k++) order.push((g.me+k)%n);
+  const opps=order.map(i=>{const p=g.players[i];
+    const off=!p.bot&&!p.online;
+    return `<div class="opp${g.cur===i&&g.phase!=='over'?' active':''}">
+      <div class="opp-head"><span class="opp-name">${esc(p.name)}</span>${p.opened?'<span class="badge on">Açtı</span>':''}</div>
+      <div class="opp-meta"><span>${p.count} kart</span><span>${total(p)} puan</span>${off&&!p.takeover?'<span class="badge warn">Bağlı değil</span>':''}${p.takeover?'<span class="badge warn">Bot oynuyor</span>':''}</div>
+      ${V.isHost&&off&&!p.takeover&&g.phase!=='over'?`<button class="btn sm" data-takeover="${i}">Bota devret</button>`:''}
+    </div>`}).join('');
+  const owners=[...new Set(g.melds.map(m=>m.owner))];
+  const melds=owners.length?owners.map(o=>`<div class="owner-row"><span class="owner-lbl">${o===g.me?'Sen':esc(g.players[o].name)}</span>${
+    g.melds.filter(m=>m.owner===o).map(m=>{const tg=canIsleSel&&E.tryAdd(m,one);return `<div class="meld${tg?' target':''}" data-meld="${m.id}" ${tg?'role="button" tabindex="0"':''}>${meldItemsHTML(m.items,m.type)}</div>`}).join('')}</div>`).join('')
+    :`<div class="muted" style="font-size:13px">Yerde henüz per yok.${canMeldNow()?'':' İlk tur bitene kadar kimse açamaz.'}</div>`;
+  const top=g.discardTop, drawGlow=my&&g.phase==='draw', discGlow=playing&&one;
+  const staged=stagedCards();
+  const canGroup=playing&&canMeldNow()&&(isFinal()||!meP().opened||canLayNew());
+  return `<div class="top">
+    <div class="task"><span class="hand-no">El ${g.handIdx+1}/11</span><span class="task-name">${esc(t.name)}</span><span class="muted" style="font-size:12px">${isFinal()?'Joker serbest':(allowJTask()?'Görevde joker serbest':'Görevde joker yasak')}</span></div>
+    <div class="tools"><button class="btn sm" data-act="scores">Puanlar</button><button class="btn sm" data-act="rules">Kurallar</button>${g.phase==='over'?'<button class="btn sm" data-act="showres">El sonucu</button>':''}</div>
+  </div>
+  <div class="opps">${opps}</div>
+  <div class="table">
+    <div class="piles">
+      <div class="pile"><button class="stock${drawGlow?' glow':''}" data-act="stock" aria-label="Desteden çek"><span class="cnt">${g.stock}</span></button><span class="pile-lbl">Deste</span></div>
+      <div class="pile">${top?cardHTML(top,{tag:'button',cls:(drawGlow||discGlow)?'glow':'',attrs:'data-act="discard"'}):'<div class="slot">boş</div>'}<span class="pile-lbl">Yer</span></div>
+    </div>
+    <div class="melds">${melds}</div>
+  </div>
+  <div class="status${my?' mine':''}" aria-live="polite">${statusText()}</div>
+  <div class="me-head"><span><b>${esc(meP().name)}</b> · ${total(meP())} puan ${meP().opened?'<span class="badge on">Açtın</span>':''}</span>
+    <span class="tools"><button class="btn sm" data-act="sort">${UI.sort==='suit'?'Sayıya göre diz':'Simgeye göre diz'}</button><button class="btn sm" data-act="hint" ${my?'':'disabled'}>İpucu</button></span></div>
+  ${staged.length?`<div class="staged"><span class="muted" style="font-size:12px">Hazırlanan:</span>${staged.map((gr,i)=>{const a=E.asAny(gr);return `<div class="sg"><div class="meld">${meldItemsHTML(a.items,a.type)}</div><button class="x" data-unstage="${i}" aria-label="Geri al">×</button></div>`}).join('')}</div>`:''}
+  <div class="hand">${vis.map(c=>cardHTML(c,{tag:'button',cls:[UI.sel.has(c.id)?'sel':'',UI.hint.has(c.id)?'hint':'',c.id===g.takenId?'taken':''].join(' ')})).join('')}</div>
+  <div class="actions">
+    <button class="btn" data-act="stage" ${canGroup?'':'disabled'}>Grup yap</button>
+    <button class="btn primary" data-act="open" ${canGroup&&staged.length?'':'disabled'}>${isFinal()?'Elden bit':(meP().opened?'Yeni grubu aç':'Yere aç')}</button>
+    <button class="btn primary" data-act="throw" ${playing&&one?'':'disabled'}>Seçili kartı at</button>
+    <button class="btn" data-act="clear" ${UI.sel.size?'':'disabled'}>Seçimi temizle</button>
+  </div>
+  <div class="log">${g.log.slice(0,25).map(l=>`<div>${esc(l)}</div>`).join('')}</div>`;
+}
+
+/* ---------- Modallar ---------- */
+function rulesHTML(){
+  return `<div class="modal" role="dialog" aria-label="Kurallar"><h2>Kurallar</h2>
+  <h3>Eller</h3><ol>${TASKS.map(t=>`<li>${esc(t.name)}</li>`).join('')}</ol>
+  <h3>Oynanış</h3><ul>
+    <li>Sıran gelince desteden ya da yerden (en üstteki) bir kart çekersin, sonunda bir kart atarsın.</li>
+    <li>İlk turda kimse yere açamaz.</li>
+    <li>Küt: aynı sayı, farklı simge (en fazla 4). Seri: aynı simge, ardışık. As hem A-2-3 hem Q-K-A olabilir, K-A-2 olmaz.</li>
+    <li>İlk açılışta sadece görev açılır. Görevdeki grup istenenden uzun olabilir.</li>
+    <li>İlk 4 elde görev jokerle yapılamaz. 5. elden (4'lü küt) itibaren serbest.</li>
+    <li>Açtığın tur sadece işleyebilirsin. Sonraki turlarından itibaren perlere işleyebilir ve yeni küt/seri açabilirsin.</li>
+    <li>Final elinde kimse önceden açmaz. Tüm elini tek seferde gruplara ayırıp (en fazla 1 kartı atarak) bitirirsin.</li>
+    <li>Grupta en az 2 gerçek kart olmalı. Yerden aldığın kartı aynı tur geri atamazsın.</li>
+  </ul>
+  <h3>Puanlama</h3><ul>
+    <li>Bitiren 0 yazar, diğerleri elindeki kartların puanını yazar: As 11, Joker 25, J/Q/K 10, diğerleri üstündeki sayı.</li>
+    <li>Son kart joker ise diğerleri 2 katını yazar. 11 elin sonunda en düşük toplam kazanır.</li>
+  </ul>
+  <div class="modal-actions"><button class="btn primary" data-act="close">Tamam</button></div></div>`;
+}
+function scoresHTML(){
+  const g=G(), ps=g.players, last=Math.max(...ps.map(p=>p.scores.length));
+  const totals=ps.map(total), best=Math.min(...totals);
+  let rows=''; for(let h=0;h<last;h++) rows+=`<tr><td>${g.firstHand+h+1}. el</td>${ps.map(p=>`<td>${p.scores[h]??'–'}</td>`).join('')}</tr>`;
+  const rank=ps.map((p,i)=>({p,t:totals[i]})).sort((a,b)=>a.t-b.t);
+  return `<div class="modal" role="dialog" aria-label="Puan tablosu">
+   <h2>${g.gameOver?`Oyun bitti. Kazanan: ${esc(rank[0].p.name)}`:'Puan tablosu'}</h2>
+   ${g.gameOver?`<ol>${rank.map(r=>`<li>${esc(r.p.name)}: ${r.t} puan</li>`).join('')}</ol>`:''}
+   <div class="scroll-x"><table class="sc"><thead><tr><th>El</th>${ps.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr></thead>
+   <tbody>${rows||`<tr><td colspan="${ps.length+1}">Henüz biten el yok.</td></tr>`}</tbody>
+   <tfoot><tr><td>Toplam</td>${totals.map(t=>`<td class="${last&&t===best?'best':''}">${t}</td>`).join('')}</tr></tfoot></table></div>
+   <div class="modal-actions">${g.gameOver&&V.isHost?'<button class="btn primary" data-act="lobby">Lobiye dön, yeni oyun</button>':''}<button class="btn${g.gameOver&&V.isHost?'':' primary'}" data-act="close">Kapat</button></div></div>`;
+}
+function resultHTML(){
+  const g=G(), r=g.result; if(!r) return '';
+  const head=r.winner==null?'Deste tükendi, el kazanansız bitti':`${esc(g.players[r.winner].name)} eli bitirdi`;
+  return `<div class="modal" role="dialog" aria-label="El sonucu">
+    <h2>${r.handIdx+1}. el: ${head}</h2>
+    ${r.dbl?'<p style="margin:0;color:var(--warn)">Son kart joker olduğu için cezalar 2 katı yazıldı.</p>':''}
+    <div>${r.rows.map(x=>`<div class="res-row"><span class="nm">${esc(g.players[x.i].name)}</span><span class="mini">${sortHand(x.hand).map(c=>cardHTML(c)).join('')}</span><span class="pt">${x.i===r.winner?'0':'+'+x.v}</span></div>`).join('')}</div>
+    <div class="modal-actions">
+      <button class="btn" data-act="hideres">Masaya bak</button>
+      ${g.gameOver?'<button class="btn primary" data-act="scores">Sonuçları gör</button>':(V.isHost?'<button class="btn primary" data-act="next">Sonraki el</button>':'<span class="muted" style="align-self:center">Oda sahibi sonraki eli başlatacak…</span>')}
+    </div></div>`;
+}
+function renderModal(){
+  const el=document.getElementById('modal'), m=UI.modal;
+  if(!m||!sess||!V||(m!=='rules'&&!V.game)){ el.innerHTML=m==='rules'&&sess&&V?`<div class="modal-bg">${rulesHTML()}</div>`:''; return; }
+  el.innerHTML=`<div class="modal-bg">${{rules:rulesHTML,scores:scoresHTML,result:resultHTML}[m]()}</div>`;
+}
+
+/* ---------- Eylemler ---------- */
+async function create(){
+  const name=document.getElementById('h-name').value.trim(); if(!name){UI.homeErr='Önce adını yaz.';render();return}
+  setLastName(name);
+  const r=await api('/api/create',{name}); if(r.err){UI.homeErr=r.err;render();return}
+  sess={code:r.code,token:r.token}; saveSess(); history.replaceState(null,'',`/?oda=${r.code}`); UI.homeErr=''; render(); connect();
+}
+async function join(){
+  const name=document.getElementById('h-name').value.trim(); const code=document.getElementById('h-code').value.trim().toUpperCase();
+  if(!name){UI.homeErr='Önce adını yaz.';render();return}
+  if(code.length!==4){UI.homeErr='4 harfli oda kodunu yaz.';render();return}
+  setLastName(name);
+  const old=loadSess();
+  const r=await api('/api/join',{code,name,token:old&&old.code===code?old.token:undefined}); if(r.err){UI.homeErr=r.err;render();return}
+  sess={code:r.code,token:r.token}; saveSess(); history.replaceState(null,'',`/?oda=${r.code}`); UI.homeErr=''; render(); connect();
+}
+function readCfg(){const g=id=>document.getElementById(id);return {n:+g('c-n').value,decks:+g('c-decks').value,jokers:+g('c-jokers').value,handSize:+g('c-hs').value,startHand:+g('c-start').value,speed:+g('c-speed').value,jokerIsle:g('c-jisle').checked}}
+
+function stage(){
+  const sc=selCards();
+  if(sc.length<3){say('Grup için en az 3 kart seç.',true);return render()}
+  const a=E.asAny(sc);
+  if(!a){say('Seçtiğin kartlar geçerli bir küt ya da seri değil.',true);return render()}
+  if(!isFinal()&&!meP().opened&&!allowJTask()&&sc.some(c=>c.j)){say("Bu elde görev jokerle tamamlanamaz. Joker 5. elden itibaren serbest.",true);return render()}
+  UI.staged.push(sc.map(c=>c.id)); UI.sel=new Set(); say(`${a.type==='set'?'Küt':'Seri'} hazırlandı.`); render();
+}
+async function openGroups(){
+  const groups=UI.staged.map(g=>g.slice());
+  const r=await act('open',{groups});
+  if(!r.err){UI.staged=[];UI.hint=new Set();say('');render();}
+}
+async function discard(){
+  const sc=selCards();
+  if(sc.length!==1){say('Atmak için tek bir kart seç.',true);return render()}
+  if(UI.staged.length){say('Önce hazırladığın grupları yere aç ya da geri al.',true);return render()}
+  const id=sc[0].id; UI.sel=new Set(); say(''); await act('discard',{cardId:id});
+}
+async function isle(meldId){
+  const sc=selCards(); if(sc.length!==1) return;
+  UI.sel=new Set(); say(''); await act('isle',{cardId:sc[0].id,meldId});
+}
+function hint(){
+  const hand=G().hand; let ids=[];
+  if(isFinal()){const p=E.finalPlan(hand,G().takenId); if(p) ids=p.groups.flat().map(c=>c.id);}
+  else if(!meP().opened){const g=E.findTask(hand,TASKS[G().handIdx].req,allowJTask()); if(g) ids=g.flatMap(x=>x.cards.map(c=>c.id));}
+  else ids=hand.filter(c=>G().melds.some(m=>E.tryAdd(m,c))).map(c=>c.id);
+  UI.hint=new Set(ids); say(ids.length?'Yeşil çerçeveli kartlar işine yarayabilir.':'Şu an elinle yapılabilecek bir hamle görünmüyor.'); render();
+}
+
+document.addEventListener('change',e=>{ if(e.target.closest('.form')||e.target.id==='c-jisle'){ if(V&&V.isHost) act('cfg',{cfg:readCfg()}); } });
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&(e.target.id==='h-code'||e.target.id==='h-name')){ e.preventDefault(); (document.getElementById('h-code').value.trim()?join:create)(); }
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('.meld.target')){e.preventDefault();isle(+e.target.dataset.meld)}
+  if(e.key==='Escape'&&UI.modal){ if(UI.modal==='result') UI.dismissed=G().handIdx; UI.modal=null; render(); }
+});
+document.addEventListener('click',async e=>{
+  const t=e.target;
+  const un=t.closest('[data-unstage]'); if(un){UI.staged.splice(+un.dataset.unstage,1);say('Grup geri alındı.');return render()}
+  const kick=t.closest('[data-kick]'); if(kick){return act('kick',{seat:+kick.dataset.kick})}
+  const to=t.closest('[data-takeover]'); if(to){return act('takeover',{seat:+to.dataset.takeover})}
+  const a=t.closest('[data-act]');
+  if(a){
+    switch(a.dataset.act){
+      case 'create': return create();
+      case 'join': return join();
+      case 'copy': { const link=document.getElementById('link').textContent;
+        try{ await navigator.clipboard.writeText(link); toast('Bağlantı kopyalandı.'); }
+        catch(err){ const r=document.createRange(); r.selectNodeContents(document.getElementById('link')); const s=getSelection(); s.removeAllRanges(); s.addRange(r); toast('Bağlantı seçildi, kopyalayabilirsin.'); }
+        return; }
+      case 'leave': { await act('leave'); sess=null; saveSess(); V=null; es&&es.close(); history.replaceState(null,'','/'); return render(); }
+      case 'start': return act('start');
+      case 'rules': UI.modal='rules'; return render();
+      case 'scores': UI.modal='scores'; return render();
+      case 'showres': UI.modal='result'; return render();
+      case 'hideres': UI.dismissed=G().handIdx; UI.modal=null; return render();
+      case 'close': if(UI.modal==='result') UI.dismissed=G().handIdx; UI.modal=null; return render();
+      case 'next': UI.modal=null; return act('next');
+      case 'lobby': UI.modal=null; return act('lobby');
+      case 'stock': if(isMyTurn()&&G().phase==='draw'){ say(''); return act('draw'); } return;
+      case 'discard': if(!isMyTurn()) return; if(G().phase==='draw'){ say('Yerden aldığın kartı bu tur geri atamazsın.'); return act('take'); } return discard();
+      case 'throw': return discard();
+      case 'stage': return stage();
+      case 'open': return openGroups();
+      case 'clear': UI.sel=new Set(); return render();
+      case 'sort': UI.sort=UI.sort==='suit'?'rank':'suit'; return render();
+      case 'hint': return hint();
+    }
+  }
+  const md=t.closest('[data-meld]'); if(md&&md.classList.contains('target')) return isle(+md.dataset.meld);
+  const hc=t.closest('.hand [data-cid]');
+  if(hc&&V&&V.game){const id=+hc.dataset.cid; if(UI.sel.has(id)) UI.sel.delete(id); else UI.sel.add(id); UI.msg=''; render();}
+});
+
+/* ---------- Başlat ---------- */
+sess=loadSess();
+if(sess&&urlCode()&&urlCode()!==sess.code) sess=null;
+if(sess&&!urlCode()) history.replaceState(null,'',`/?oda=${sess.code}`);
+render(); if(sess) connect();
+</script>
+</body>
+</html>
