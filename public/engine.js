@@ -242,7 +242,7 @@ function reshuffle(S){
 function removeFromHand(p,ids){const set=new Set(ids); const out=p.hand.filter(c=>set.has(c.id)); p.hand=p.hand.filter(c=>!set.has(c.id)); return out;}
 function pushMeld(S,pi,a){
   removeFromHand(S.players[pi],a.items.map(x=>x.c.id));
-  S.melds.push({id:S.meldSeq++,owner:pi,type:a.type,rank:a.rank,suit:a.suit,items:a.items});
+  S.melds.push({id:S.meldSeq++,owner:pi,type:a.type,rank:a.rank,suit:a.suit,items:a.items.map(x=>({...x,by:pi}))});
 }
 function endTurn(S){
   if(S.hl&&S.hl.turn<S.turnsTaken) S.hl=null;
@@ -397,7 +397,7 @@ function act(S,pi,a){
       if(card.j&&!allowJIsle(S)) return fail('Bu ayarda ilk 4 elde joker işlenemez.');
       const ni=tryAdd(m,card); if(!ni) return fail(`${cardName(card)} bu pere uymuyor.`);
       const side=isleSide(m,card), before=meldDesc(m), own=m.owner===pi?'kendi':gen(S.players[m.owner].name);
-      m.items=ni; removeFromHand(p,[card.id]);
+      m.items=ni.map(x=>x.c.id===card.id?{...x,by:pi}:x); removeFromHand(p,[card.id]);
       S.hl={meldId:m.id,cardId:card.id,pi,turn:S.turnsTaken};
       const where=side==='set'?`${own} ${before}üne`:`${own} ${before}nin ${side==='left'?'başına (sol uca)':'sonuna (sağ uca)'}`;
       log(S,`${p.name}, ${cardName(card)} kartını ${where} işledi.`);
@@ -416,11 +416,13 @@ function act(S,pi,a){
         return fail(`${cards.map(cardName).join(', ')} bu perdeki jokerin yerine geçemez.`);
       }
       const desc=meldDesc(m);
-      m.items=plan.items; removeFromHand(p,ids); p.hand.push(...plan.jokers);
+      const jkItems=m.items.filter(it=>plan.jokers.includes(it.c));
+      m.items=plan.items.map(x=>cards.includes(x.c)?{...x,by:pi}:x); removeFromHand(p,ids); p.hand.push(...plan.jokers);
       const owner=S.players[m.owner];
       S.hl={meldId:m.id,cardId:cards[0].id,pi,turn:S.turnsTaken};
       log(S,`${p.name}, ${m.owner===pi?'kendi':gen(owner.name)} ${desc}${m.type==='set'?'ündeki':'ndeki'} ${plan.jokers.length>1?plan.jokers.length+' jokeri':'jokeri'} ${cards.map(cardName).join(' + ')} ile değiştirip aldı.`);
-      penalize(S,m.owner,'Jokerli per açtığı için');
+      // Ceza, jokeri yere koyan kişiye; her joker için ayrı
+      for(const it of jkItems) penalize(S,it.by??m.owner,'Jokeri yere koyduğu için');
       return {ok:true};
     }
     case 'discard': {
@@ -543,10 +545,10 @@ function botStep(S){
     } else {
       // Rakibin perindeki jokeri al (sahibine ceza yazılır)
       for(const c of p.hand){ if(c.j) continue;
-        const m=S.melds.find(m=>m.owner!==pi&&canSwap(m,c)>=0);
+        const m=S.melds.find(m=>!m.items.some(it=>it.c.j&&(it.by??m.owner)===pi)&&canSwap(m,c)>=0);
         if(m&&!act(S,pi,{type:'swap',cardId:c.id,meldId:m.id}).err) return true;
       }
-      for(const m of S.melds){ if(m.owner===pi) continue;
+      for(const m of S.melds){ if(m.items.some(it=>it.c.j&&(it.by??m.owner)===pi)) continue;
         const cs=setSwapCards(m,p.hand);
         if(cs&&cs.length>1&&!act(S,pi,{type:'swap',cardIds:cs.map(c=>c.id),meldId:m.id}).err) return true;
       }

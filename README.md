@@ -25,6 +25,8 @@ Sunucu açılınca iki adres yazar:
 Oda sahibi buradan süren oyunu bitirip lobiye dönebilir ya da **Mevcut oturumu sonlandır** ile odayı herkes için kapatabilir.
 Diğer oyuncular buradan odadan ayrılabilir; oyun sürüyorsa yerine bilgisayar oynar.
 
+Oyuncular masanın etrafında sandalyelerde oturur: sen en alttasın, sıradaki oyuncu sağında. Sırası gelen oyuncunun simgesi parlar; kart sayısı, çipi ve puanı simgesinin yanında görünür. Yerdeki perler, açan oyuncunun rengiyle gruplanır.
+
 Bu tur çektiğin kartın altında **deste** ya da **yerden** yazar.
 Bir kart seçince işlenebileceği perlerin altında kartın nereye gideceği yazar (**◀ Başına**, **Sonuna ▶**, **Küte ekle**, **Jokeri al**).
 Biri kart işleyince yerdeki kart parlar, altında kimin hangi kartı eklediği görünür; kayıtta da hangi perin hangi ucuna işlendiği yazar.
@@ -37,7 +39,7 @@ Uzun süre dönmezse oda sahibi onu **Bota devret** ile bilgisayara bırakabilir
 - Herkes oyuna 50 çiple başlar. Bir el bitince kaybeden her oyuncu eli bitirene 1'er çip verir.
 - Atılan kart 5 saniye boyunca alınabilir. Sıradaki oyuncu bedava alır, diğerleri 1 çip öder (kasaya). Öncelik oyun yönündedir, öncelikli oyuncu PAS diyebilir.
 - Yerdeki bir pere işlenebilecek kartı atana 20 ceza puanı ve 1 çip kasaya.
-- Perdeki jokerin yerine geçen kartı koyan jokeri alır; jokerli peri açana 20 ceza puanı ve 1 çip kasaya.
+- Perdeki jokerin yerine geçen kartı koyan jokeri alır; jokeri yere koyan oyuncuya (peri açan ya da sonradan işleyen) her joker için 20 ceza puanı ve 1 çip kasaya.
 - Küt perindeki joker ancak kütün 4 rengi de gerçek kartla tamamlanınca alınır (101 kuralı). ♠7 ♥7 Joker kütünden jokeri almak için ♦7 ve ♣7 birlikte seçilip küte dokunulur. Serilerde tek kart yeter.
 - Oyun bitince kasadaki çipler en düşük puanlı oyuncuya verilir.
 
