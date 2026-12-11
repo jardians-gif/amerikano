@@ -106,8 +106,7 @@ body.four .ls-D{color:#8fb8ff} body.four .ls-C{color:#8fd6a5}
 .card.joker .rep{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-family:var(--ui);font-size:.7em;color:var(--card-ink)}
 .meld .card.joker .jk{display:none}
 .meld .card.joker .jstar{font-size:1.1em;place-items:start center;padding-top:3px}
-.hand .card{cursor:pointer;font-size:15px}
-@media (max-width:640px){.hand .card{font-size:13px}}
+.hand .card{cursor:pointer}
 .hand .card.sel{transform:translateY(-9px);box-shadow:0 0 0 2px var(--brass),0 6px 10px rgba(0,0,0,.4)}
 .hand .card.hint{box-shadow:0 0 0 2px var(--good)}
 .hand .card.drawn::after{content:"deste";position:absolute;bottom:-14px;left:0;right:0;text-align:center;font-family:var(--ui);font-size:10px;color:var(--muted);font-weight:500}
@@ -126,7 +125,15 @@ body.four .ls-D{color:#8fb8ff} body.four .ls-C{color:#8fd6a5}
 .sg{display:flex;align-items:center;gap:4px;border:1px dashed var(--brass);border-radius:8px;padding:3px}
 .sg .meld{border:none;background:none;padding:0}
 .x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;padding:0 6px}
-.hand{display:flex;flex-wrap:wrap;gap:5px;padding:12px 0 16px;min-height:calc(var(--ch) + 30px)}
+.hand{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px 6px;padding:12px 0 18px;max-width:560px;container-type:inline-size}
+.hand .card{width:100%;height:auto;aspect-ratio:5/7;font-size:clamp(13px,5.4cqw,24px)}
+body.big .hand{grid-template-columns:repeat(5,minmax(0,1fr));max-width:620px}
+body.big .hand .card{font-size:clamp(14px,6.4cqw,28px)}
+.claim-card .card{width:calc(var(--cw) * 1.15);height:calc(var(--ch) * 1.15);font-size:16px}
+.choice-meld{display:flex;justify-content:center;padding:4px 0}
+.choice-meld .card{width:calc(var(--mw) * 1.4);height:calc(var(--mh) * 1.4);margin-right:-12px;font-size:15px}
+.choice-meld .card:last-child{margin-right:0}
+.choice-meld .card .cc{display:none}
 .actions{display:grid;grid-template-columns:repeat(4,auto);gap:8px;justify-content:start}
 @media (max-width:640px){.actions{grid-template-columns:1fr 1fr}}
 .log{border-top:1px solid var(--line);padding-top:8px;font-size:12px;color:var(--muted);max-height:130px;overflow:auto;display:flex;flex-direction:column;gap:2px}
@@ -416,7 +423,7 @@ function cardHTML(c,{tag='div',cls='',rep='',attrs=''}={}){
 const meldItemsHTML=(items,type,hlId)=>items.map(it=>cardHTML(it.c,{cls:it.c.id===hlId?'new':'',rep:it.c.j?(type==='run'?RANK_LBL(it.r)+suitIcon(it.s):RANK_LBL(it.r)):''})).join('');
 /* Seçili kart bu pere nereye gider: etiket metni */
 function targetLabel(m,c){
-  if(isleOk(m,c)){ const sd=E.isleSide(m,c); return sd==='set'?'Küte ekle':sd==='left'?'◀ Başına':'Sonuna ▶'; }
+  if(isleOk(m,c)){ const sd=E.isleSides(m,c); if(sd.length>1) return '◀ Başına · Sonuna ▶'; return sd[0]==='set'?'Küte ekle':sd[0]==='left'?'◀ Başına':'Sonuna ▶'; }
   if(swapOk(m,c)) return 'Jokeri al';
   return '';
 }
@@ -445,7 +452,7 @@ function claimHTML(){
   else if(myDec==='take') body='Kartı istedin. Senden öncelikli oyuncuların kararı bekleniyor…';
   else body=reqs.length?`<b>${reqs.map(pi=>esc(g.players[pi].name)).join(', ')}</b> kartı istiyor. Karar bekleniyor…`:'Diğer oyuncuların kararı bekleniyor…';
   const left=Math.max(0,UI.claimEnd-Date.now());
-  return `<div class="claim${undecided?' ask':''}" aria-live="polite"><div class="mini">${cardHTML(card)}</div><div class="claim-body">${body}</div>
+  return `<div class="claim${undecided?' ask':''}" aria-live="polite"><div class="claim-card">${cardHTML(card)}</div><div class="claim-body">${body}</div>
     <div class="claim-time"><span data-cd>${Math.ceil(left/1000)}</span> sn</div><div class="claim-bar"><i data-cdbar style="width:${left/UI.claimTotal*100}%"></i></div></div>`;
 }
 
@@ -630,15 +637,19 @@ function optionsHTML(){
 function choiceHTML(){
   const g=G(), ch=UI.choice, m=g.melds.find(x=>x.id===ch.meldId), c=g.hand.find(x=>x.id===ch.cardId);
   if(!m||!c){ UI.choice=null; UI.modal=null; return ''; }
-  const jit=m.items.find(it=>it.c.j&&E.swapPlan(m,[c])&&(m.type==='set'||it.r===c.r||(c.r===1&&it.r===14)));
+  const sides=isleOk(m,c)?E.isleSides(m,c):[], sw=swapOk(m,c);
+  const jit=sw?m.items.find(it=>it.c.j&&(m.type==='set'||it.r===c.r||(c.r===1&&it.r===14))):null;
   const by=jit?(jit.by??m.owner):m.owner, own=by===g.me;
-  return `<div class="modal" role="dialog" aria-label="Kartı ne yapalım"><h2>${rich(E.cardName(c))} ile ne yapmak istersin?</h2>
-    <p class="muted" style="margin:0">Bu kart pere eklenebilir ya da perdeki jokerin yerine geçebilir.</p>
+  const lbl={left:'◀ Başına ekle',right:'Sonuna ekle ▶',set:'Küte ekle'};
+  const owner=m.owner===g.me?'Kendi':esc(g.players[m.owner].name)+' ·';
+  return `<div class="modal" role="dialog" aria-label="Kartı nereye koyalım"><h2>${rich(E.cardName(c))} nereye gitsin?</h2>
+    <p class="muted" style="margin:0">${owner} ${rich(E.meldDesc(m))}</p>
+    <div class="choice-meld">${meldItemsHTML(m.items,m.type)}</div>
     <div class="modal-actions" style="justify-content:flex-start">
-      <button class="btn primary" data-act="choice-isle">Pere işle</button>
-      <button class="btn" data-act="choice-swap">Jokeri al</button>
+      ${sides.map((sd,i)=>`<button class="btn${i===0?' primary':''}" data-act="choice" data-side="${sd}">${lbl[sd]}</button>`).join('')}
+      ${sw?`<button class="btn" data-act="choice" data-side="swap">Jokeri al</button>`:''}
       <button class="btn" data-act="close">Vazgeç</button></div>
-    <p class="muted" style="margin:0">Jokeri alırsan ${own?'<b>jokeri sen koyduğun için ceza sana</b>':`jokeri yere koyan <b>${esc(g.players[by].name)}</b> oyuncusuna`} ${E.PENALTY} ceza puanı yazılır ve 1 çipi kasaya gider.</p></div>`;
+    ${sw?`<p class="muted" style="margin:0">Jokeri alırsan ${own?'<b>jokeri sen koyduğun için ceza sana</b>':`jokeri yere koyan <b>${esc(g.players[by].name)}</b> oyuncusuna`} ${E.PENALTY} ceza puanı yazılır ve 1 çipi kasaya gider.</p>`:''}</div>`;
 }
 function renderModal(){
   const el=document.getElementById('modal'), m=UI.modal;
@@ -692,9 +703,10 @@ async function isle(meldId){
   if(sc.length===2){ UI.sel=new Set(); say(''); await act('swap',{cardIds:sc.map(c=>c.id),meldId}); return; }
   if(sc.length!==1) return;
   const c=sc[0], m=G().melds.find(x=>x.id===meldId); if(!m) return;
-  const a=isleOk(m,c), b=swapOk(m,c);
-  if(a&&b){ UI.choice={meldId,cardId:c.id}; UI.modal='choice'; return render(); }
-  UI.sel=new Set(); say(''); await act(b?'swap':'isle',{cardId:c.id,meldId});
+  const sides=isleOk(m,c)?E.isleSides(m,c):[], b=swapOk(m,c);
+  if(sides.length+(b?1:0)>1){ UI.choice={meldId,cardId:c.id}; UI.modal='choice'; return render(); }
+  UI.sel=new Set(); say('');
+  if(b) await act('swap',{cardId:c.id,meldId}); else await act('isle',{cardId:c.id,meldId,side:sides[0]==='set'?undefined:sides[0]});
 }
 function hint(){
   const hand=G().hand; let ids=[];
@@ -735,8 +747,8 @@ document.addEventListener('click',async e=>{
       case 'claim-take': return G().cur===G().me?act('take'):act('claim',{take:true});
       case 'claim-pass': return act('claim',{take:false});
       case 'stock-pass': say(''); return act('draw');
-      case 'choice-isle': case 'choice-swap': { const ch=UI.choice; UI.choice=null; UI.modal=null; UI.sel=new Set(); say('');
-        if(ch) await act(a.dataset.act==='choice-swap'?'swap':'isle',{cardId:ch.cardId,meldId:ch.meldId}); return render(); }
+      case 'choice': { const ch=UI.choice, sd=a.dataset.side; UI.choice=null; UI.modal=null; UI.sel=new Set(); say('');
+        if(ch) await act(sd==='swap'?'swap':'isle',{cardId:ch.cardId,meldId:ch.meldId,side:(sd==='left'||sd==='right')?sd:undefined}); return render(); }
       case 'ask-cancel': UI.ask=null; return render();
       case 'do-close': { const r=await act('close'); if(!r.err) endSession('Oturumu sonlandırdın. Oda kapatıldı.'); return; }
       case 'do-leave': { const r=await act('leave'); if(!r.err) endSession('Odadan ayrıldın.'); return; }

@@ -56,7 +56,19 @@ function asRun(cards,minN=3){
   return null;
 }
 const asAny=(cards,minN=3)=>asSet(cards,minN)||asRun(cards,minN);
-function tryAdd(meld,card){
+/* Seriye eklenebilecek uçlar: [{side:'left'|'right', r}] */
+function runEnds(meld,card){
+  const it=meld.items, lo=it[0].r, hi=it[it.length-1].r, out=[];
+  if(card.j){ if(hi<14) out.push({side:'right',r:hi+1}); if(lo>1) out.push({side:'left',r:lo-1}); return out; }
+  if(card.s!==meld.suit) return out;
+  for(const r of (card.r===1?[1,14]:[card.r])){
+    if(r===hi+1) out.push({side:'right',r});
+    if(r===lo-1) out.push({side:'left',r});
+  }
+  return out;
+}
+/* side verilirse karta o uçtan eklenir ('left' başına, 'right' sonuna) */
+function tryAdd(meld,card,side){
   const it=meld.items;
   if(meld.type==='set'){
     if(it.length>=4) return null;
@@ -65,14 +77,15 @@ function tryAdd(meld,card){
     if(it.some(x=>!x.c.j&&x.c.s===card.s)) return null;
     return [...it,{c:card,r:meld.rank,s:card.s}];
   }
-  const lo=it[0].r, hi=it[it.length-1].r, s=meld.suit;
-  if(card.j){ if(hi<14) return [...it,{c:card,r:hi+1,s}]; if(lo>1) return [{c:card,r:lo-1,s},...it]; return null; }
-  if(card.s!==s) return null;
-  for(const r of (card.r===1?[1,14]:[card.r])){
-    if(r===hi+1) return [...it,{c:card,r,s}];
-    if(r===lo-1) return [{c:card,r,s},...it];
-  }
-  return null;
+  const ends=runEnds(meld,card), e=side?ends.find(x=>x.side===side):ends[0];
+  if(!e) return null;
+  const item={c:card,r:e.r,s:meld.suit};
+  return e.side==='right'?[...it,item]:[item,...it];
+}
+/* Kartın gidebileceği yerler: ['set'] ya da ['left','right'] gibi */
+function isleSides(meld,card){
+  if(meld.type==='set') return tryAdd(meld,card)?['set']:[];
+  return [...new Set(runEnds(meld,card).map(e=>e.side))];
 }
 /* Kart pere nereye eklenir: 'set' | 'left' | 'right' | null */
 function isleSide(meld,card){
@@ -395,8 +408,8 @@ function act(S,pi,a){
       const card=p.hand.find(c=>c.id===a.cardId); const m=S.melds.find(x=>x.id===a.meldId);
       if(!card||!m) return fail('Kart ya da per bulunamadı.');
       if(card.j&&!allowJIsle(S)) return fail('Bu ayarda ilk 4 elde joker işlenemez.');
-      const ni=tryAdd(m,card); if(!ni) return fail(`${cardName(card)} bu pere uymuyor.`);
-      const side=isleSide(m,card), before=meldDesc(m), own=m.owner===pi?'kendi':gen(S.players[m.owner].name);
+      const ni=tryAdd(m,card,a.side); if(!ni) return fail(`${cardName(card)} bu pere ${a.side?'o uçtan ':''}uymuyor.`);
+      const side=m.type==='set'?'set':(ni[0].c.id===card.id?'left':'right'), before=meldDesc(m), own=m.owner===pi?'kendi':gen(S.players[m.owner].name);
       m.items=ni.map(x=>x.c.id===card.id?{...x,by:pi}:x); removeFromHand(p,[card.id]);
       S.hl={meldId:m.id,cardId:card.id,pi,turn:S.turnsTaken};
       const where=side==='set'?`${own} ${before}üne`:`${own} ${before}nin ${side==='left'?'başına (sol uca)':'sonuna (sağ uca)'}`;
@@ -572,7 +585,7 @@ function botStep(S){
 }
 
 const E={SUITS,SUIT_SYM,RANK_LBL,TASKS,BOT_NAMES,START_CHIPS,PENALTY,pts,sumPts,cardName,shuffle,
-  asSet,asRun,asAny,tryAdd,canSwap,swapPlan,setSwapCards,isleSide,meldDesc,genGroups,findTask,findPartition,finalPlan,
+  asSet,asRun,asAny,tryAdd,isleSides,canSwap,swapPlan,setSwapCards,isleSide,meldDesc,genGroups,findTask,findPartition,finalPlan,
   task,isFinal,allowJTask,allowJIsle,canMeldNow,canLayNew,isAI,isIslek,claimOrder,
   newGame,startHand,nextHand,act,botStep,botClaim,resolveClaim};
 if(typeof module!=='undefined'&&module.exports) module.exports=E; else root.Engine=E;
