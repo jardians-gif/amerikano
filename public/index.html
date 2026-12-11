@@ -182,6 +182,10 @@ table.sc td.best{color:var(--good)}
 .kasa .chip::before{width:12px;height:12px}
 .warnmsg{color:var(--warn)}
 /* Masa ve sandalyeler */
+.dpile{position:relative;width:calc(var(--cw) + 40px);height:var(--ch)}
+.dpile .card{position:absolute;right:0;top:0;transform-origin:50% 60%;box-shadow:0 2px 5px rgba(0,0,0,.45)}
+.dpile .card:not(.top){pointer-events:none;filter:brightness(.93)}
+.dpile .card.top{cursor:pointer}
 .tbl{position:relative;padding:50px 28px 60px;margin:0}
 .tbl .rim{position:relative;border-radius:46% / 120px;padding:9px;background:linear-gradient(160deg,#8a5a2b,#5b3716 45%,#7a4c22);box-shadow:0 14px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,220,170,.35)}
 .tbl .felt{border-radius:45% / 112px;background:radial-gradient(110% 80% at 50% 45%,#1f6a55,#134a3d 60%,#0d382e);box-shadow:inset 0 0 0 2px rgba(0,0,0,.25),inset 0 6px 24px rgba(0,0,0,.45);padding:40px 34px 42px;min-height:270px;display:flex;flex-direction:column;align-items:center;gap:12px}
@@ -198,7 +202,7 @@ table.sc td.best{color:var(--good)}
 .chair .av{position:relative;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 70%,#fff),var(--c) 60%,color-mix(in srgb,var(--c) 70%,#000));color:#1a140a;font-weight:800;font-size:15px;letter-spacing:.02em;box-shadow:0 0 0 2px rgba(0,0,0,.35),0 3px 6px rgba(0,0,0,.4)}
 .chair .av i{position:absolute;font-style:normal;font-size:10px;font-weight:800;line-height:1;display:grid;place-items:center;border-radius:999px}
 .chair .av .ok{top:-3px;left:-4px;width:16px;height:16px;background:var(--good);color:#0c2a19;box-shadow:0 0 0 2px var(--felt)}
-.chair .av .cn{bottom:-4px;right:-8px;min-width:18px;height:22px;padding:0 3px;border-radius:4px;background:repeating-linear-gradient(45deg,#b07a27 0 3px,#7c5418 3px 6px);color:#fff;border:1.5px solid var(--card);text-shadow:0 1px 2px #000}
+.chair .av .cn{bottom:-6px;right:-14px;min-width:24px;height:31px;padding:0 3px;font-size:14px!important;border-radius:5px;box-shadow:0 2px 5px rgba(0,0,0,.5);background:repeating-linear-gradient(45deg,#b07a27 0 3px,#7c5418 3px 6px);color:#fff;border:1.5px solid var(--card);text-shadow:0 1px 2px #000}
 .chair .av .bt{top:-3px;right:-4px;width:16px;height:16px;background:var(--warn);color:#2a1d07}
 .chair .nm{max-width:66px;font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.7);margin-top:2px}
 .chair .sub{display:flex;gap:5px;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -423,7 +427,7 @@ function cardHTML(c,{tag='div',cls='',rep='',attrs=''}={}){
 const meldItemsHTML=(items,type,hlId)=>items.map(it=>cardHTML(it.c,{cls:it.c.id===hlId?'new':'',rep:it.c.j?(type==='run'?RANK_LBL(it.r)+suitIcon(it.s):RANK_LBL(it.r)):''})).join('');
 /* Seçili kart bu pere nereye gider: etiket metni */
 function targetLabel(m,c){
-  if(isleOk(m,c)){ const sd=E.isleSides(m,c); if(sd.length>1) return '◀ Başına · Sonuna ▶'; return sd[0]==='set'?'Küte ekle':sd[0]==='left'?'◀ Başına':'Sonuna ▶'; }
+  if(isleOk(m,c)){ const sd=sidesNow(m,c); if(sd.length>1) return '◀ Başına · Sonuna ▶'; return sd[0]==='set'?'Küte ekle':sd[0]==='left'?'◀ Başına':'Sonuna ▶'; }
   if(swapOk(m,c)) return 'Jokeri al';
   return '';
 }
@@ -432,8 +436,15 @@ function islekClient(card){
   const g=G(); if(isFinal()||(card.j&&!allowJIsle())) return false;
   return g.melds.some(m=>E.tryAdd(m,card)||E.canSwap(m,card)>=0);
 }
-const isleOk=(m,c)=>!!E.tryAdd(m,c)&&(!c.j||allowJIsle());
-const swapOk=(m,c)=>E.canSwap(m,c)>=0;
+/* Bu tur bu pere işlenebilecek uçlar (aynı tur açılan per ve uç başına 2 kart sınırı dahil) */
+function sidesNow(m,c){
+  const g=G(); if(m.turn===g.turnsTaken) return [];
+  if(c.j&&!allowJIsle()) return [];
+  const u=(g.isleCnt||{})[m.id]||{};
+  return E.isleSides(m,c).filter(sd=>sd==='set'||(u[sd]||0)<E.MAX_END);
+}
+const isleOk=(m,c)=>sidesNow(m,c).length>0;
+const swapOk=(m,c)=>m.turn!==G().turnsTaken&&E.canSwap(m,c)>=0;
 function claimHTML(){
   const g=G(), c=g.claim; if(!c||g.phase==='over') return '';
   const card=g.discardTop; if(!card||card.id!==c.cardId) return '';
@@ -471,7 +482,7 @@ function statusText(){
   if(isFinal()) return 'Final: elini gruplara ayır (Grup yap), en fazla 1 kart bırak ve "Elden bit"e bas. Ya da bir kart at.';
   if(!meP().opened) return `Görev: ${esc(TASKS[g.handIdx].name)}. Kartları seç, "Grup yap" ile hazırla, sonra "Yere aç". Ya da bir kart at.`;
   if(canLayNew()) return 'Kart seçip uyan pere dokunarak işle ya da "Grup yap" ile yeni küt/seri aç. Sonra bir kart at.';
-  return 'Bu tur açtın: sadece işleyebilirsin. Kart seçip uyan pere dokun, sonra bir kart at. Kütteki jokeri almak için eksik renklerin hepsini seçip küte dokun.';
+  return 'Bu tur açtın: yeni açtığın perlere sonraki turda işleyebilirsin, başkalarının perlerine şimdi işleyebilirsin. Sonra bir kart at.';
 }
 const SEAT_COLORS=['#e8a33d','#6fc3a1','#e27a6a','#7fa8e0','#c493d8','#e3c05a','#5fb7c9','#e590b4'];
 const seatColor=i=>SEAT_COLORS[i%SEAT_COLORS.length];
@@ -498,6 +509,16 @@ function chairHTML(i,spot,isMe){
     ${bubble}${off?'<span class="bub off">Bağlı değil</span>':''}
   </div>`;
 }
+/* Yerdeki kartlar: gerçek masadaki gibi hafif dağınık yığın; alttakilerin köşesi görünür */
+function discardPileHTML(g,glow){
+  const rec=(g.discardRecent&&g.discardRecent.length?g.discardRecent:[g.discardTop]).slice(-4);
+  const n=rec.length, jit=(id,k)=>{const h=((id+1)*2654435761>>>0)%1000/1000; return (h-.5)*2*k;};
+  return `<div class="dpile" style="--n:${n}">${rec.map((c,i)=>{
+    const top=i===n-1, depth=n-1-i;
+    const rot=jit(c.id,top?5:11), dx=-depth*13+jit(c.id*7,3), dy=-depth*2+jit(c.id*13,3);
+    return cardHTML(c,{tag:top?'button':'div',cls:(top?'top ':'')+(top&&glow?'glow':''),attrs:`${top?'data-act="discard"':'aria-hidden="true"'} style="transform:translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) rotate(${rot.toFixed(1)}deg);z-index:${i+1}"`});
+  }).join('')}</div>`;
+}
 function tableHTML(melds,drawGlow,discGlow){
   const g=G(), n=g.players.length, spots=seatSpots(n), top=g.discardTop;
   const chairs=spots.map((sp,k)=>chairHTML((g.me+k)%n,sp,k===0)).join('');
@@ -505,7 +526,7 @@ function tableHTML(melds,drawGlow,discGlow){
     <div class="rim"><div class="felt">
       <div class="piles">
         <div class="pile"><button class="stock${drawGlow?' glow':''}" data-act="stock" aria-label="Desteden çek"><span class="cnt">${g.stock}</span></button><span class="pile-lbl">Deste</span></div>
-        <div class="pile">${top?cardHTML(top,{tag:'button',cls:(drawGlow||discGlow)?'glow':'',attrs:'data-act="discard"'}):'<div class="slot">boş</div>'}<span class="pile-lbl">Yer</span></div>
+        <div class="pile">${top?discardPileHTML(g,drawGlow||discGlow):'<div class="slot">boş</div>'}<span class="pile-lbl">Yer</span></div>
         <div class="pile"><div class="kasa" title="Oyun kasası"><span class="chip">${g.kasa||0}</span></div><span class="pile-lbl">Kasa</span></div>
       </div>
       <div class="melds">${melds}</div>
@@ -518,7 +539,7 @@ function gameHTML(){
   const playing=my&&g.phase==='play';
   const canIsleSel=playing&&meP().opened&&!isFinal()&&one;
   const two=playing&&meP().opened&&!isFinal()&&sc.length===2?sc:null;
-  const meldTarget=m=>(canIsleSel&&(isleOk(m,one)||swapOk(m,one)))||(two&&m.type==='set'&&!!E.swapPlan(m,two));
+  const meldTarget=m=>(canIsleSel&&(isleOk(m,one)||swapOk(m,one)))||(two&&m.type==='set'&&m.turn!==g.turnsTaken&&!!E.swapPlan(m,two));
   const offline=g.players.map((p,i)=>({p,i})).filter(({p,i})=>i!==g.me&&!p.bot&&!p.online&&!p.takeover);
   const owners=[...new Set(g.melds.map(m=>m.owner))];
   const melds=owners.length?owners.map(o=>`<div class="owner-row" style="--c:${seatColor(o)}"><span class="owner-lbl">${o===g.me?'Sen':esc(g.players[o].name.replace(/\s*\(bot\)/i,''))}</span><div class="om">${
@@ -571,6 +592,8 @@ function rulesHTML(){
     <li>Birden fazla kişi isterse öncelik oyun yönündedir. Öncelikli oyuncu PAS diyerek hakkından vazgeçebilir.</li>
     <li>Yerdeki bir pere işlenebilecek kartı atana ${E.PENALTY} ceza puanı yazılır ve 1 çipi kasaya gider. Eli bitiren son kart hariç.</li>
     <li>Yere açmış oyuncu, yerdeki bir perdeki jokerin yerine geçen kartı koyup jokeri alabilir. O jokeri yere koyan oyuncuya (peri açan ya da sonradan işleyen) her joker için ayrı ${E.PENALTY} ceza puanı yazılır ve 1 çipi kasaya gider.</li>
+    <li>Yere açtığın turda (ve sonradan yeni per açtığın turda) o yeni perlere kart işleyemezsin; sonraki turda ekleyebilirsin. Başkalarının perlerine aynı tur işleyebilirsin.</li>
+    <li>Bir turda bir serinin başına en fazla 2, sonuna en fazla 2 kart işlenebilir. Devamı sonraki turda.</li>
     <li>Küt perindeki joker ancak kütün 4 rengi de gerçek kartla tamamlanınca alınır (101'deki gibi). Örn. ♠7 ♥7 Joker kütünden jokeri almak için ♦7 ve ♣7'yi birlikte seçip küte dokun. Serilerde tek kart yeter.</li>
     <li>Oyun bitince kasadaki çipler en düşük puanlı oyuncuya verilir.</li>
   </ul>
@@ -637,7 +660,7 @@ function optionsHTML(){
 function choiceHTML(){
   const g=G(), ch=UI.choice, m=g.melds.find(x=>x.id===ch.meldId), c=g.hand.find(x=>x.id===ch.cardId);
   if(!m||!c){ UI.choice=null; UI.modal=null; return ''; }
-  const sides=isleOk(m,c)?E.isleSides(m,c):[], sw=swapOk(m,c);
+  const sides=sidesNow(m,c), sw=swapOk(m,c);
   const jit=sw?m.items.find(it=>it.c.j&&(m.type==='set'||it.r===c.r||(c.r===1&&it.r===14))):null;
   const by=jit?(jit.by??m.owner):m.owner, own=by===g.me;
   const lbl={left:'◀ Başına ekle',right:'Sonuna ekle ▶',set:'Küte ekle'};
@@ -703,17 +726,35 @@ async function isle(meldId){
   if(sc.length===2){ UI.sel=new Set(); say(''); await act('swap',{cardIds:sc.map(c=>c.id),meldId}); return; }
   if(sc.length!==1) return;
   const c=sc[0], m=G().melds.find(x=>x.id===meldId); if(!m) return;
-  const sides=isleOk(m,c)?E.isleSides(m,c):[], b=swapOk(m,c);
+  const sides=sidesNow(m,c), b=swapOk(m,c);
   if(sides.length+(b?1:0)>1){ UI.choice={meldId,cardId:c.id}; UI.modal='choice'; return render(); }
   UI.sel=new Set(); say('');
   if(b) await act('swap',{cardId:c.id,meldId}); else await act('isle',{cardId:c.id,meldId,side:sides[0]==='set'?undefined:sides[0]});
 }
 function hint(){
-  const hand=G().hand; let ids=[];
-  if(isFinal()){const p=E.finalPlan(hand,G().takenId); if(p) ids=p.groups.flat().map(c=>c.id);}
-  else if(!meP().opened){const g=E.findTask(hand,TASKS[G().handIdx].req,allowJTask()); if(g) ids=g.flatMap(x=>x.cards.map(c=>c.id));}
-  else ids=hand.filter(c=>G().melds.some(m=>isleOk(m,c)||swapOk(m,c))).map(c=>c.id);
-  UI.hint=new Set(ids); say(ids.length?'Yeşil çerçeveli kartlar işine yarayabilir.':'Şu an elinle yapılabilecek bir hamle görünmüyor.'); render();
+  const g=G(), hand=g.hand; let ids=[], msg='';
+  if(isFinal()){const p=E.finalPlan(hand,g.takenId); if(p) ids=p.groups.flat().map(c=>c.id);}
+  else if(!meP().opened){const t=E.findTask(hand,TASKS[g.handIdx].req,allowJTask()); if(t) ids=t.flatMap(x=>x.cards.map(c=>c.id));}
+  else{
+    // Açtıktan sonra: yeni 3'lü per (küt ya da seri) ve yerdeki perlere işlenebilecek kartlar
+    const groups=[];
+    if(canLayNew()){
+      const used=new Set();
+      for(const t of ['run','set']) for(const gr of E.genGroups(hand,t,3,allowJIsle())){
+        if(gr.cards.some(c=>used.has(c.id))) continue;
+        gr.cards.forEach(c=>used.add(c.id)); groups.push(gr.cards);
+      }
+    }
+    const isl=hand.filter(c=>g.melds.some(m=>isleOk(m,c)||swapOk(m,c)));
+    ids=[...groups.flat(),...isl].map(c=>c.id);
+    const parts=[];
+    if(groups.length) parts.push('Yeni per açabilirsin: '+groups.slice(0,3).map(gr=>gr.map(c=>E.cardName(c)).join(' ')).join(' · '));
+    else if(!canLayNew()) parts.push('Bu tur açtığın için yeni per sonraki turdan itibaren açılabilir.');
+    if(isl.length) parts.push('İşlenebilecek: '+isl.map(c=>E.cardName(c)).join(' '));
+    msg=parts.join('. ');
+  }
+  UI.hint=new Set(ids);
+  say(ids.length?(msg?msg+'.':'Yeşil çerçeveli kartlar işine yarayabilir.'):(msg||'Şu an elinle yapılabilecek bir hamle görünmüyor.')); render();
 }
 
 document.addEventListener('change',e=>{ if(e.target.closest('.form')||e.target.id==='c-jisle'){ if(V&&V.isHost) act('cfg',{cfg:readCfg()}); } });

@@ -223,6 +223,16 @@ function setSwapCards(m,hand){
   for(const c of hand) if(!c.j&&c.r===m.rank&&!have.has(c.s)){have.add(c.s); pick.push(c);}
   return swapPlan(m,pick)?pick:null;
 }
+const MAX_END=2;   // bir turda bir serinin bir ucuna en fazla 2 kart
+/* Bu tur bu pere işleme yapılabilir mi? Aynı tur açılan pere işlenmez. */
+const meldNew=(S,m)=>m.turn===S.turnsTaken;
+/* Bu kart bu tur bu pere hangi uçlardan işlenebilir: ['set'] / ['left','right'] / [] */
+function isleSidesNow(S,m,card){
+  if(meldNew(S,m)) return [];
+  if(card.j&&!allowJIsle(S)) return [];
+  const used=(S.isleCnt||{})[m.id]||{};
+  return isleSides(m,card).filter(sd=>sd==='set'||(used[sd]||0)<MAX_END);
+}
 /* Kart yerdeki bir pere işlenebiliyor mu (jokerle değiştirme dahil) */
 function isIslek(S,card){
   if(isFinal(S)) return false;
@@ -244,7 +254,7 @@ function startHand(S){
   const deck=buildDeck(S.cfg.decks,S.cfg.jokers);
   for(const p of S.players){p.hand=deck.splice(0,S.cfg.handSize);p.opened=false;p.openedAt=-1;}
   S.discard=[deck.pop()]; S.stock=deck; S.melds=[]; S.turnsTaken=0; S.claim=null; S.pen=S.players.map(()=>0);
-  S.cur=S.handIdx%S.players.length; S.phase='draw'; S.takenId=null; S.drawnId=null; S.hl=null; S.result=null;
+  S.cur=S.handIdx%S.players.length; S.phase='draw'; S.takenId=null; S.drawnId=null; S.hl=null; S.isleCnt={}; S.result=null;
   log(S,`El ${S.handIdx+1} başladı: ${task(S).name}. İlk sıra ${S.players[S.cur].name}.`);
 }
 function reshuffle(S){
@@ -255,11 +265,11 @@ function reshuffle(S){
 function removeFromHand(p,ids){const set=new Set(ids); const out=p.hand.filter(c=>set.has(c.id)); p.hand=p.hand.filter(c=>!set.has(c.id)); return out;}
 function pushMeld(S,pi,a){
   removeFromHand(S.players[pi],a.items.map(x=>x.c.id));
-  S.melds.push({id:S.meldSeq++,owner:pi,type:a.type,rank:a.rank,suit:a.suit,items:a.items.map(x=>({...x,by:pi}))});
+  S.melds.push({id:S.meldSeq++,owner:pi,type:a.type,rank:a.rank,suit:a.suit,turn:S.turnsTaken,items:a.items.map(x=>({...x,by:pi}))});
 }
 function endTurn(S){
   if(S.hl&&S.hl.turn<S.turnsTaken) S.hl=null;
-  S.turnsTaken++; S.cur=(S.cur+1)%S.players.length; S.phase='draw'; S.takenId=null; S.drawnId=null;
+  S.turnsTaken++; S.cur=(S.cur+1)%S.players.length; S.phase='draw'; S.takenId=null; S.drawnId=null; S.isleCnt={};
 }
 function endHand(S,winner,lastCard){
   const dbl=winner!=null&&!!(lastCard&&lastCard.j);
@@ -408,9 +418,14 @@ function act(S,pi,a){
       const card=p.hand.find(c=>c.id===a.cardId); const m=S.melds.find(x=>x.id===a.meldId);
       if(!card||!m) return fail('Kart ya da per bulunamadı.');
       if(card.j&&!allowJIsle(S)) return fail('Bu ayarda ilk 4 elde joker işlenemez.');
-      const ni=tryAdd(m,card,a.side); if(!ni) return fail(`${cardName(card)} bu pere ${a.side?'o uçtan ':''}uymuyor.`);
+      if(meldNew(S,m)) return fail('Bu tur açılan pere aynı tur kart işlenemez. Sonraki turda ekleyebilirsin.');
+      const okSides=isleSidesNow(S,m,card);
+      if(!okSides.length&&isleSides(m,card).length) return fail(`Bir turda bir serinin her ucuna en fazla ${MAX_END} kart işlenebilir. Devamını sonraki turda ekle.`);
+      const ni=tryAdd(m,card,a.side||okSides.find(sd=>sd!=='set')); if(!ni) return fail(`${cardName(card)} bu pere ${a.side?'o uçtan ':''}uymuyor.`);
       const side=m.type==='set'?'set':(ni[0].c.id===card.id?'left':'right'), before=meldDesc(m), own=m.owner===pi?'kendi':gen(S.players[m.owner].name);
+      if(side!=='set'&&!okSides.includes(side)) return fail(`Bu tur serinin o ucuna en fazla ${MAX_END} kart işlenebilir.`);
       m.items=ni.map(x=>x.c.id===card.id?{...x,by:pi}:x); removeFromHand(p,[card.id]);
+      if(side!=='set'){ S.isleCnt=S.isleCnt||{}; const u=S.isleCnt[m.id]=S.isleCnt[m.id]||{}; u[side]=(u[side]||0)+1; }
       S.hl={meldId:m.id,cardId:card.id,pi,turn:S.turnsTaken};
       const where=side==='set'?`${own} ${before}üne`:`${own} ${before}nin ${side==='left'?'başına (sol uca)':'sonuna (sağ uca)'}`;
       log(S,`${p.name}, ${cardName(card)} kartını ${where} işledi.`);
@@ -423,6 +438,7 @@ function act(S,pi,a){
       const ids=Array.isArray(a.cardIds)?a.cardIds:[a.cardId];
       const cards=ids.map(id=>p.hand.find(c=>c.id===id)); const m=S.melds.find(x=>x.id===a.meldId);
       if(cards.some(c=>!c)||new Set(ids).size!==ids.length||!m) return fail('Kart ya da per bulunamadı.');
+      if(meldNew(S,m)) return fail('Bu tur açılan perdeki jokeri aynı tur alamazsın.');
       const plan=swapPlan(m,cards);
       if(!plan){
         if(m.type==='set'&&m.items.some(it=>it.c.j)) return fail('Kütteki jokeri almak için kütün 4 rengini de tamamlamalısın (eksik renklerin hepsini birlikte koy).');
@@ -558,10 +574,10 @@ function botStep(S){
     } else {
       // Rakibin perindeki jokeri al (sahibine ceza yazılır)
       for(const c of p.hand){ if(c.j) continue;
-        const m=S.melds.find(m=>!m.items.some(it=>it.c.j&&(it.by??m.owner)===pi)&&canSwap(m,c)>=0);
+        const m=S.melds.find(m=>!meldNew(S,m)&&!m.items.some(it=>it.c.j&&(it.by??m.owner)===pi)&&canSwap(m,c)>=0);
         if(m&&!act(S,pi,{type:'swap',cardId:c.id,meldId:m.id}).err) return true;
       }
-      for(const m of S.melds){ if(m.items.some(it=>it.c.j&&(it.by??m.owner)===pi)) continue;
+      for(const m of S.melds){ if(meldNew(S,m)||m.items.some(it=>it.c.j&&(it.by??m.owner)===pi)) continue;
         const cs=setSwapCards(m,p.hand);
         if(cs&&cs.length>1&&!act(S,pi,{type:'swap',cardIds:cs.map(c=>c.id),meldId:m.id}).err) return true;
       }
@@ -574,8 +590,8 @@ function botStep(S){
       const order=p.hand.slice().sort((a,b)=>a.j-b.j);
       for(const c of order){
         if(c.j&&(!allowJIsle(S)||p.hand.length<=2)) continue;
-        const m=S.melds.find(m=>tryAdd(m,c));
-        if(m&&!act(S,pi,{type:'isle',cardId:c.id,meldId:m.id}).err) return true;
+        const m=S.melds.find(m=>isleSidesNow(S,m,c).length);
+        if(m&&!act(S,pi,{type:'isle',cardId:c.id,meldId:m.id,side:isleSidesNow(S,m,c).find(sd=>sd!=='set')}).err) return true;
       }
     }
   }
@@ -585,7 +601,7 @@ function botStep(S){
 }
 
 const E={SUITS,SUIT_SYM,RANK_LBL,TASKS,BOT_NAMES,START_CHIPS,PENALTY,pts,sumPts,cardName,shuffle,
-  asSet,asRun,asAny,tryAdd,isleSides,canSwap,swapPlan,setSwapCards,isleSide,meldDesc,genGroups,findTask,findPartition,finalPlan,
+  asSet,asRun,asAny,tryAdd,isleSides,isleSidesNow,MAX_END,canSwap,swapPlan,setSwapCards,isleSide,meldDesc,genGroups,findTask,findPartition,finalPlan,
   task,isFinal,allowJTask,allowJIsle,canMeldNow,canLayNew,isAI,isIslek,claimOrder,
   newGame,startHand,nextHand,act,botStep,botClaim,resolveClaim};
 if(typeof module!=='undefined'&&module.exports) module.exports=E; else root.Engine=E;
