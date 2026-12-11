@@ -38,6 +38,7 @@ Uzun süre dönmezse oda sahibi onu **Bota devret** ile bilgisayara bırakabilir
 - Atılan kart 5 saniye boyunca alınabilir. Sıradaki oyuncu bedava alır, diğerleri 1 çip öder (kasaya). Öncelik oyun yönündedir, öncelikli oyuncu PAS diyebilir.
 - Yerdeki bir pere işlenebilecek kartı atana 20 ceza puanı ve 1 çip kasaya.
 - Perdeki jokerin yerine geçen kartı koyan jokeri alır; jokerli peri açana 20 ceza puanı ve 1 çip kasaya.
+- Küt perindeki joker ancak kütün 4 rengi de gerçek kartla tamamlanınca alınır (101 kuralı). ♠7 ♥7 Joker kütünden jokeri almak için ♦7 ve ♣7 birlikte seçilip küte dokunulur. Serilerde tek kart yeter.
 - Oyun bitince kasadaki çipler en düşük puanlı oyuncuya verilir.
 
 ## İnternetten oynamak (herkes farklı yerdeyse)

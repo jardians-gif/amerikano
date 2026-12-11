@@ -441,14 +441,15 @@ function statusText(){
   if(isFinal()) return 'Final: elini gruplara ayır (Grup yap), en fazla 1 kart bırak ve "Elden bit"e bas. Ya da bir kart at.';
   if(!meP().opened) return `Görev: ${esc(TASKS[g.handIdx].name)}. Kartları seç, "Grup yap" ile hazırla, sonra "Yere aç". Ya da bir kart at.`;
   if(canLayNew()) return 'Kart seçip uyan pere dokunarak işle ya da "Grup yap" ile yeni küt/seri aç. Sonra bir kart at.';
-  return 'Bu tur açtın: sadece işleyebilirsin. Kart seçip uyan pere dokun, sonra bir kart at.';
+  return 'Bu tur açtın: sadece işleyebilirsin. Kart seçip uyan pere dokun, sonra bir kart at. Kütteki jokeri almak için eksik renklerin hepsini seçip küte dokun.';
 }
 function gameHTML(){
   const g=G(), t=TASKS[g.handIdx], my=isMyTurn(), n=g.players.length;
   const vis=sortHand(handVisible()); const sc=selCards(); const one=sc.length===1?sc[0]:null;
   const playing=my&&g.phase==='play';
   const canIsleSel=playing&&meP().opened&&!isFinal()&&one;
-  const meldTarget=m=>canIsleSel&&(isleOk(m,one)||swapOk(m,one));
+  const two=playing&&meP().opened&&!isFinal()&&sc.length===2?sc:null;
+  const meldTarget=m=>(canIsleSel&&(isleOk(m,one)||swapOk(m,one)))||(two&&m.type==='set'&&!!E.swapPlan(m,two));
   const order=[]; for(let k=1;k<n;k++) order.push((g.me+k)%n);
   const opps=order.map(i=>{const p=g.players[i];
     const off=!p.bot&&!p.online;
@@ -459,7 +460,7 @@ function gameHTML(){
     </div>`}).join('');
   const owners=[...new Set(g.melds.map(m=>m.owner))];
   const melds=owners.length?owners.map(o=>`<div class="owner-row"><span class="owner-lbl">${o===g.me?'Sen':esc(g.players[o].name)}</span>${
-    g.melds.filter(m=>m.owner===o).map(m=>{const tg=meldTarget(m); const lb=tg?targetLabel(m,one):''; const h=g.hl&&g.hl.meldId===m.id?g.hl:null;
+    g.melds.filter(m=>m.owner===o).map(m=>{const tg=meldTarget(m); const lb=tg?(one?targetLabel(m,one):'Jokeri al'):''; const h=g.hl&&g.hl.meldId===m.id?g.hl:null;
       const hc=h&&m.items.find(it=>it.c.id===h.cardId);
       return `<div class="meld${tg?' target':''}${h?' fresh':''}" data-meld="${m.id}" ${tg?`role="button" tabindex="0" aria-label="${esc(lb)}"`:''}>${meldItemsHTML(m.items,m.type,h&&h.cardId)}${tg?`<span class="mtag">${esc(lb)}</span>`:h&&hc?`<span class="mtag new">+${rich(E.cardName(hc.c))} ${h.pi===g.me?'sen':esc(g.players[h.pi].name)}</span>`:''}</div>`}).join('')}</div>`).join('')
     :`<div class="muted" style="font-size:13px">Yerde henüz per yok.${canMeldNow()?'':' İlk tur bitene kadar kimse açamaz.'}</div>`;
@@ -515,6 +516,7 @@ function rulesHTML(){
     <li>Birden fazla kişi isterse öncelik oyun yönündedir. Öncelikli oyuncu PAS diyerek hakkından vazgeçebilir.</li>
     <li>Yerdeki bir pere işlenebilecek kartı atana ${E.PENALTY} ceza puanı yazılır ve 1 çipi kasaya gider. Eli bitiren son kart hariç.</li>
     <li>Yere açmış oyuncu, yerdeki bir perdeki jokerin yerine geçen kartı koyup jokeri alabilir. O jokerli peri açana ${E.PENALTY} ceza puanı yazılır ve 1 çipi kasaya gider.</li>
+    <li>Küt perindeki joker ancak kütün 4 rengi de gerçek kartla tamamlanınca alınır (101'deki gibi). Örn. ♠7 ♥7 Joker kütünden jokeri almak için ♦7 ve ♣7'yi birlikte seçip küte dokun. Serilerde tek kart yeter.</li>
     <li>Oyun bitince kasadaki çipler en düşük puanlı oyuncuya verilir.</li>
   </ul>
   <h3>Puanlama</h3><ul>
@@ -637,7 +639,9 @@ async function discard(){
   UI.confirmThrow=null; UI.sel=new Set(); say(''); await act('discard',{cardId:id});
 }
 async function isle(meldId){
-  const sc=selCards(); if(sc.length!==1) return;
+  const sc=selCards();
+  if(sc.length===2){ UI.sel=new Set(); say(''); await act('swap',{cardIds:sc.map(c=>c.id),meldId}); return; }
+  if(sc.length!==1) return;
   const c=sc[0], m=G().melds.find(x=>x.id===meldId); if(!m) return;
   const a=isleOk(m,c), b=swapOk(m,c);
   if(a&&b){ UI.choice={meldId,cardId:c.id}; UI.modal='choice'; return render(); }

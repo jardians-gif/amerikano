@@ -175,13 +175,40 @@ const START_CHIPS=50, PENALTY=20;
 const claimMs=S=>(S.cfg.claimSec??5)*1000;
 function log(S,t){S.log.unshift(t); if(S.log.length>60) S.log.length=60;}
 
-/* Yerdeki perdeki jokerin yerine geçebilecek kart: jokerin sırası, yoksa -1 */
+/* Yerdeki perdeki jokeri almak için kartları koyma planı.
+   Seri: tek kart, jokerin durduğu sayıya geçer.
+   Küt (101 kuralı): joker ancak kütün 4 rengi de gerçek kartla tamamlanınca alınır;
+   eksik renklerin hepsi birlikte konmalı. Dönüş: {items, jokers} ya da null. */
+function swapPlan(m,cards){
+  if(!cards||!cards.length||cards.some(c=>!c||c.j)) return null;
+  if(!m.items.some(it=>it.c.j)) return null;
+  if(m.type==='run'){
+    if(cards.length!==1) return null; const card=cards[0];
+    if(card.s!==m.suit) return null;
+    const idx=m.items.findIndex(it=>it.c.j&&(it.r===card.r||(card.r===1&&it.r===14)));
+    if(idx<0) return null;
+    return {items:m.items.map((it,i)=>i===idx?{c:card,r:it.r,s:card.s}:it),jokers:[m.items[idx].c]};
+  }
+  if(cards.some(c=>c.r!==m.rank)) return null;
+  const real=m.items.filter(it=>!it.c.j), suits=new Set(real.map(it=>it.c.s));
+  for(const c of cards){ if(suits.has(c.s)) return null; suits.add(c.s); }
+  if(suits.size!==4||real.length+cards.length!==4) return null;
+  const rest=cards.slice();
+  const items=m.items.map(it=>it.c.j?null:it);
+  for(let i=0;i<items.length&&rest.length;i++) if(!items[i]){const c=rest.shift(); items[i]={c,r:m.rank,s:c.s};}
+  for(const c of rest) items.push({c,r:m.rank,s:c.s});
+  return {items:items.filter(Boolean),jokers:m.items.filter(it=>it.c.j).map(it=>it.c)};
+}
+/* Tek kartla joker alınabiliyor mu: jokerin sırası, yoksa -1 */
 function canSwap(m,card){
-  if(!card||card.j) return -1;
-  if(m.type==='run'){ if(card.s!==m.suit) return -1; return m.items.findIndex(it=>it.c.j&&(it.r===card.r||(card.r===1&&it.r===14))); }
-  if(card.r!==m.rank) return -1;
-  if(m.items.some(it=>!it.c.j&&it.c.s===card.s)) return -1;
-  return m.items.findIndex(it=>it.c.j);
+  return swapPlan(m,[card])?m.items.findIndex(it=>it.c.j&&(m.type==='set'||it.r===card.r||(card.r===1&&it.r===14))):-1;
+}
+/* Küt perinde jokeri almak için elden konması gereken kartlar (yoksa null) */
+function setSwapCards(m,hand){
+  if(m.type!=='set'||!m.items.some(it=>it.c.j)) return null;
+  const have=new Set(m.items.filter(it=>!it.c.j).map(it=>it.c.s)), pick=[];
+  for(const c of hand) if(!c.j&&c.r===m.rank&&!have.has(c.s)){have.add(c.s); pick.push(c);}
+  return swapPlan(m,pick)?pick:null;
 }
 /* Kart yerdeki bir pere işlenebiliyor mu (jokerle değiştirme dahil) */
 function isIslek(S,card){
@@ -380,15 +407,19 @@ function act(S,pi,a){
     case 'swap': {
       if(S.phase!=='play') return fail('Önce kart çek.');
       if(!p.opened||isFinal(S)) return fail('Jokeri almak için önce görevi yapıp yere açmalısın.');
-      const card=p.hand.find(c=>c.id===a.cardId); const m=S.melds.find(x=>x.id===a.meldId);
-      if(!card||!m) return fail('Kart ya da per bulunamadı.');
-      const idx=canSwap(m,card); if(idx<0) return fail(`${cardName(card)} bu perdeki jokerin yerine geçemez.`);
-      const jk=m.items[idx].c;
-      m.items=m.items.map((it,i)=>i===idx?{c:card,r:it.r,s:card.s}:it);
-      removeFromHand(p,[card.id]); p.hand.push(jk);
+      const ids=Array.isArray(a.cardIds)?a.cardIds:[a.cardId];
+      const cards=ids.map(id=>p.hand.find(c=>c.id===id)); const m=S.melds.find(x=>x.id===a.meldId);
+      if(cards.some(c=>!c)||new Set(ids).size!==ids.length||!m) return fail('Kart ya da per bulunamadı.');
+      const plan=swapPlan(m,cards);
+      if(!plan){
+        if(m.type==='set'&&m.items.some(it=>it.c.j)) return fail('Kütteki jokeri almak için kütün 4 rengini de tamamlamalısın (eksik renklerin hepsini birlikte koy).');
+        return fail(`${cards.map(cardName).join(', ')} bu perdeki jokerin yerine geçemez.`);
+      }
+      const desc=meldDesc(m);
+      m.items=plan.items; removeFromHand(p,ids); p.hand.push(...plan.jokers);
       const owner=S.players[m.owner];
-      S.hl={meldId:m.id,cardId:card.id,pi,turn:S.turnsTaken};
-      log(S,`${p.name}, ${m.owner===pi?'kendi':gen(owner.name)} ${meldDesc(m)}${m.type==='set'?'ündeki':'ndeki'} jokeri ${cardName(card)} ile değiştirip aldı.`);
+      S.hl={meldId:m.id,cardId:cards[0].id,pi,turn:S.turnsTaken};
+      log(S,`${p.name}, ${m.owner===pi?'kendi':gen(owner.name)} ${desc}${m.type==='set'?'ündeki':'ndeki'} ${plan.jokers.length>1?plan.jokers.length+' jokeri':'jokeri'} ${cards.map(cardName).join(' + ')} ile değiştirip aldı.`);
       penalize(S,m.owner,'Jokerli per açtığı için');
       return {ok:true};
     }
@@ -515,6 +546,10 @@ function botStep(S){
         const m=S.melds.find(m=>m.owner!==pi&&canSwap(m,c)>=0);
         if(m&&!act(S,pi,{type:'swap',cardId:c.id,meldId:m.id}).err) return true;
       }
+      for(const m of S.melds){ if(m.owner===pi) continue;
+        const cs=setSwapCards(m,p.hand);
+        if(cs&&cs.length>1&&!act(S,pi,{type:'swap',cardIds:cs.map(c=>c.id),meldId:m.id}).err) return true;
+      }
       if(canLayNew(S,p)){
         for(const q of [{t:'run',n:3},{t:'set',n:3}]){
           const c=genGroups(p.hand,q.t,q.n,allowJIsle(S));
@@ -535,7 +570,7 @@ function botStep(S){
 }
 
 const E={SUITS,SUIT_SYM,RANK_LBL,TASKS,BOT_NAMES,START_CHIPS,PENALTY,pts,sumPts,cardName,shuffle,
-  asSet,asRun,asAny,tryAdd,canSwap,isleSide,meldDesc,genGroups,findTask,findPartition,finalPlan,
+  asSet,asRun,asAny,tryAdd,canSwap,swapPlan,setSwapCards,isleSide,meldDesc,genGroups,findTask,findPartition,finalPlan,
   task,isFinal,allowJTask,allowJIsle,canMeldNow,canLayNew,isAI,isIslek,claimOrder,
   newGame,startHand,nextHand,act,botStep,botClaim,resolveClaim};
 if(typeof module!=='undefined'&&module.exports) module.exports=E; else root.Engine=E;
