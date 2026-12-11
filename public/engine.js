@@ -74,6 +74,25 @@ function tryAdd(meld,card){
   }
   return null;
 }
+/* Kart pere nereye eklenir: 'set' | 'left' | 'right' | null */
+function isleSide(meld,card){
+  const ni=tryAdd(meld,card); if(!ni) return null;
+  if(meld.type==='set') return 'set';
+  return ni[0].c.id===card.id?'left':'right';
+}
+/* Perin kısa tarifi: "7'li küt" / "5♥–8♥ serisi" */
+function meldDesc(m){
+  if(m.type==='set') return `${RANK_LBL(m.rank)}'${{1:'lı',2:'li',3:'lü',4:'lü',5:'li',6:'lı',7:'li',8:'li',9:'lu',10:'lu',11:'li',12:'lı',13:'lı'}[m.rank]} küt`;
+  const a=m.items[0], b=m.items[m.items.length-1];
+  return `${RANK_LBL(a.r)}${SUIT_SYM[m.suit]}–${RANK_LBL(b.r)}${SUIT_SYM[m.suit]} serisi`;
+}
+/* Türkçe tamlayan eki: Ali → Ali'nin, Mehmet → Mehmet'in */
+function gen(name){
+  const v=[...name.toLowerCase()].filter(ch=>'aeıioöuü'.includes(ch)).pop()||'e';
+  const h={a:'ı',ı:'ı',e:'i',i:'i',o:'u',u:'u',ö:'ü',ü:'ü'}[v];
+  const endsV='aeıioöuü'.includes(name.slice(-1).toLowerCase());
+  return `${name}'${endsV?'n':''}${h}n`;
+}
 function genGroups(avail,t,n,allowJ){
   const jokers=avail.filter(c=>c.j), real=avail.filter(c=>!c.j);
   const maxJ=allowJ?Math.min(jokers.length,n-2):0; const out=[];
@@ -185,7 +204,7 @@ function startHand(S){
   const deck=buildDeck(S.cfg.decks,S.cfg.jokers);
   for(const p of S.players){p.hand=deck.splice(0,S.cfg.handSize);p.opened=false;p.openedAt=-1;}
   S.discard=[deck.pop()]; S.stock=deck; S.melds=[]; S.turnsTaken=0; S.claim=null; S.pen=S.players.map(()=>0);
-  S.cur=S.handIdx%S.players.length; S.phase='draw'; S.takenId=null; S.result=null;
+  S.cur=S.handIdx%S.players.length; S.phase='draw'; S.takenId=null; S.drawnId=null; S.hl=null; S.result=null;
   log(S,`El ${S.handIdx+1} başladı: ${task(S).name}. İlk sıra ${S.players[S.cur].name}.`);
 }
 function reshuffle(S){
@@ -198,7 +217,10 @@ function pushMeld(S,pi,a){
   removeFromHand(S.players[pi],a.items.map(x=>x.c.id));
   S.melds.push({id:S.meldSeq++,owner:pi,type:a.type,rank:a.rank,suit:a.suit,items:a.items});
 }
-function endTurn(S){S.turnsTaken++; S.cur=(S.cur+1)%S.players.length; S.phase='draw'; S.takenId=null;}
+function endTurn(S){
+  if(S.hl&&S.hl.turn<S.turnsTaken) S.hl=null;
+  S.turnsTaken++; S.cur=(S.cur+1)%S.players.length; S.phase='draw'; S.takenId=null; S.drawnId=null;
+}
 function endHand(S,winner,lastCard){
   const dbl=winner!=null&&!!(lastCard&&lastCard.j);
   S.claim=null;
@@ -232,7 +254,7 @@ function award(S,pi){
   const p=S.players[pi];
   if(pi===S.cur){
     if(S.phase!=='draw') return;
-    S.discard.pop(); p.hand.push(top); S.phase='play'; S.takenId=top.id;
+    S.discard.pop(); p.hand.push(top); S.phase='play'; S.takenId=top.id; S.drawnId=null;
     log(S,`${p.name} yerden ${cardName(top)} aldı.`); return;
   }
   if(p.chips<1) return;
@@ -283,7 +305,7 @@ function act(S,pi,a){
         if(S.discard.length) return fail('Deste boş. Yerdeki kartı alman gerekiyor.');
         endHand(S,null,null); return {ok:true};
       }
-      p.hand.push(S.stock.pop()); S.phase='play'; S.takenId=null;
+      const dc=S.stock.pop(); p.hand.push(dc); S.phase='play'; S.takenId=null; S.drawnId=dc.id;
       log(S,`${p.name} desteden çekti.`);
       if(S.claim){ S.claim.dec[pi]='pass'; resolveClaim(S); }
       return {ok:true};
@@ -292,7 +314,7 @@ function act(S,pi,a){
       if(S.phase!=='draw') return fail('Zaten kart çektin.');
       if(S.claim){ S.claim.dec[pi]='take'; resolveClaim(S); return {ok:true}; }
       const c=S.discard.pop(); if(!c) return fail('Yerde kart yok.');
-      p.hand.push(c); S.phase='play'; S.takenId=c.id;
+      p.hand.push(c); S.phase='play'; S.takenId=c.id; S.drawnId=null;
       log(S,`${p.name} yerden ${cardName(c)} aldı.`); return {ok:true};
     }
     case 'open': {
@@ -347,8 +369,11 @@ function act(S,pi,a){
       if(!card||!m) return fail('Kart ya da per bulunamadı.');
       if(card.j&&!allowJIsle(S)) return fail('Bu ayarda ilk 4 elde joker işlenemez.');
       const ni=tryAdd(m,card); if(!ni) return fail(`${cardName(card)} bu pere uymuyor.`);
+      const side=isleSide(m,card), before=meldDesc(m), own=m.owner===pi?'kendi':gen(S.players[m.owner].name);
       m.items=ni; removeFromHand(p,[card.id]);
-      log(S,`${p.name}, ${S.players[m.owner].name} perine ${cardName(card)} işledi.`);
+      S.hl={meldId:m.id,cardId:card.id,pi,turn:S.turnsTaken};
+      const where=side==='set'?`${own} ${before}üne`:`${own} ${before}nin ${side==='left'?'başına (sol uca)':'sonuna (sağ uca)'}`;
+      log(S,`${p.name}, ${cardName(card)} kartını ${where} işledi.`);
       if(!p.hand.length) endHand(S,pi,card);
       return {ok:true};
     }
@@ -362,7 +387,8 @@ function act(S,pi,a){
       m.items=m.items.map((it,i)=>i===idx?{c:card,r:it.r,s:card.s}:it);
       removeFromHand(p,[card.id]); p.hand.push(jk);
       const owner=S.players[m.owner];
-      log(S,`${p.name}, ${owner.name} perindeki jokeri ${cardName(card)} ile değiştirip aldı.`);
+      S.hl={meldId:m.id,cardId:card.id,pi,turn:S.turnsTaken};
+      log(S,`${p.name}, ${m.owner===pi?'kendi':gen(owner.name)} ${meldDesc(m)}${m.type==='set'?'ündeki':'ndeki'} jokeri ${cardName(card)} ile değiştirip aldı.`);
       penalize(S,m.owner,'Jokerli per açtığı için');
       return {ok:true};
     }
@@ -509,7 +535,7 @@ function botStep(S){
 }
 
 const E={SUITS,SUIT_SYM,RANK_LBL,TASKS,BOT_NAMES,START_CHIPS,PENALTY,pts,sumPts,cardName,shuffle,
-  asSet,asRun,asAny,tryAdd,canSwap,genGroups,findTask,findPartition,finalPlan,
+  asSet,asRun,asAny,tryAdd,canSwap,isleSide,meldDesc,genGroups,findTask,findPartition,finalPlan,
   task,isFinal,allowJTask,allowJIsle,canMeldNow,canLayNew,isAI,isIslek,claimOrder,
   newGame,startHand,nextHand,act,botStep,botClaim,resolveClaim};
 if(typeof module!=='undefined'&&module.exports) module.exports=E; else root.Engine=E;

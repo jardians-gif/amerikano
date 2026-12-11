@@ -87,7 +87,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mu
 .slot{width:var(--cw);height:var(--ch);border-radius:7px;border:1px dashed var(--line);display:grid;place-items:center;color:var(--muted);font-size:11px}
 .glow{box-shadow:0 0 0 3px var(--brass),0 0 14px rgba(217,166,78,.6)}
 .melds{display:flex;flex-direction:column;gap:6px;min-width:0}
-.owner-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.owner-row{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap}
 .owner-lbl{font-size:12px;font-weight:700;color:var(--muted);min-width:56px}
 .meld{display:flex;padding:3px 5px 3px 3px;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.18)}
 .meld.target{cursor:pointer;border-color:var(--brass);background:rgba(217,166,78,.14)}
@@ -119,6 +119,14 @@ body.four .ls-D{color:#8fb8ff} body.four .ls-C{color:#8fd6a5}
 @media (max-width:640px){.hand .card{font-size:13px}}
 .hand .card.sel{transform:translateY(-9px);box-shadow:0 0 0 2px var(--brass),0 6px 10px rgba(0,0,0,.4)}
 .hand .card.hint{box-shadow:0 0 0 2px var(--good)}
+.hand .card.drawn::after{content:"deste";position:absolute;bottom:-14px;left:0;right:0;text-align:center;font-family:var(--ui);font-size:10px;color:var(--muted);font-weight:500}
+.meld{position:relative}
+.meld.target,.meld.fresh{margin-bottom:9px}
+.meld .mtag{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);white-space:nowrap;font-family:var(--ui);font-size:10px;font-weight:600;line-height:1;padding:3px 6px;border-radius:999px;background:var(--brass);color:#1a1408;pointer-events:none;z-index:2}
+.meld .mtag.new{background:rgba(0,0,0,.72);color:var(--brass);border:1px solid var(--brass)}
+.meld .mtag.new svg{width:.9em;height:.9em;vertical-align:-1px}
+.meld.fresh{border-color:rgba(217,166,78,.55)}
+.meld .card.new{box-shadow:0 0 0 2px var(--brass),0 0 10px rgba(217,166,78,.7);z-index:1}
 .hand .card.taken::after{content:"yerden";position:absolute;bottom:-14px;left:0;right:0;text-align:center;font-family:var(--ui);font-size:10px;color:var(--muted);font-weight:500}
 .status{border-left:3px solid var(--brass);padding:7px 10px;background:rgba(0,0,0,.2);border-radius:0 8px 8px 0;font-weight:500}
 .status.mine{background:rgba(217,166,78,.16)}
@@ -382,7 +390,13 @@ function cardHTML(c,{tag='div',cls='',rep='',attrs=''}={}){
   if(c.j) return `<${tag} class="card joker ${cls}" data-cid="${c.id}" ${attrs} aria-label="Joker"><span class="jk">JOKER</span><span class="jstar">★</span>${rep?`<span class="rep">${rep}</span>`:''}</${tag}>`;
   return `<${tag} class="card s-${c.s} ${cls}" data-cid="${c.id}" ${attrs} aria-label="${E.cardName(c)}"><span class="cr">${RANK_LBL(c.r)}</span><span class="cs">${suitIcon(c.s)}</span><span class="cc">${suitIcon(c.s)}</span></${tag}>`;
 }
-const meldItemsHTML=(items,type)=>items.map(it=>cardHTML(it.c,{rep:it.c.j?(type==='run'?RANK_LBL(it.r)+suitIcon(it.s):RANK_LBL(it.r)):''})).join('');
+const meldItemsHTML=(items,type,hlId)=>items.map(it=>cardHTML(it.c,{cls:it.c.id===hlId?'new':'',rep:it.c.j?(type==='run'?RANK_LBL(it.r)+suitIcon(it.s):RANK_LBL(it.r)):''})).join('');
+/* Seçili kart bu pere nereye gider: etiket metni */
+function targetLabel(m,c){
+  if(isleOk(m,c)){ const sd=E.isleSide(m,c); return sd==='set'?'Küte ekle':sd==='left'?'◀ Başına':'Sonuna ▶'; }
+  if(swapOk(m,c)) return 'Jokeri al';
+  return '';
+}
 const chipsOf=p=>p.chips??0;
 function islekClient(card){
   const g=G(); if(isFinal()||(card.j&&!allowJIsle())) return false;
@@ -445,7 +459,9 @@ function gameHTML(){
     </div>`}).join('');
   const owners=[...new Set(g.melds.map(m=>m.owner))];
   const melds=owners.length?owners.map(o=>`<div class="owner-row"><span class="owner-lbl">${o===g.me?'Sen':esc(g.players[o].name)}</span>${
-    g.melds.filter(m=>m.owner===o).map(m=>{const tg=meldTarget(m);return `<div class="meld${tg?' target':''}" data-meld="${m.id}" ${tg?'role="button" tabindex="0"':''}>${meldItemsHTML(m.items,m.type)}</div>`}).join('')}</div>`).join('')
+    g.melds.filter(m=>m.owner===o).map(m=>{const tg=meldTarget(m); const lb=tg?targetLabel(m,one):''; const h=g.hl&&g.hl.meldId===m.id?g.hl:null;
+      const hc=h&&m.items.find(it=>it.c.id===h.cardId);
+      return `<div class="meld${tg?' target':''}${h?' fresh':''}" data-meld="${m.id}" ${tg?`role="button" tabindex="0" aria-label="${esc(lb)}"`:''}>${meldItemsHTML(m.items,m.type,h&&h.cardId)}${tg?`<span class="mtag">${esc(lb)}</span>`:h&&hc?`<span class="mtag new">+${rich(E.cardName(hc.c))} ${h.pi===g.me?'sen':esc(g.players[h.pi].name)}</span>`:''}</div>`}).join('')}</div>`).join('')
     :`<div class="muted" style="font-size:13px">Yerde henüz per yok.${canMeldNow()?'':' İlk tur bitene kadar kimse açamaz.'}</div>`;
   const top=g.discardTop, drawGlow=my&&g.phase==='draw', discGlow=playing&&one;
   const staged=stagedCards();
@@ -469,7 +485,7 @@ function gameHTML(){
   <div class="me-head"><span><b>${esc(meP().name)}</b> · ${total(meP())} puan · <span class="chip" title="Çipin">${chipsOf(meP())}</span> ${meP().opened?'<span class="badge on">Açtın</span>':''}</span>
     <span class="tools"><button class="btn sm" data-act="sort">${UI.sort==='suit'?'Sayıya göre diz':'Simgeye göre diz'}</button><button class="btn sm" data-act="hint" ${my?'':'disabled'}>İpucu</button></span></div>
   ${staged.length?`<div class="staged"><span class="muted" style="font-size:12px">Hazırlanan:</span>${staged.map((gr,i)=>{const a=E.asAny(gr);return `<div class="sg"><div class="meld">${meldItemsHTML(a.items,a.type)}</div><button class="x" data-unstage="${i}" aria-label="Geri al">×</button></div>`}).join('')}</div>`:''}
-  <div class="hand">${vis.map(c=>cardHTML(c,{tag:'button',cls:[UI.sel.has(c.id)?'sel':'',UI.hint.has(c.id)?'hint':'',c.id===g.takenId?'taken':''].join(' ')})).join('')}</div>
+  <div class="hand">${vis.map(c=>cardHTML(c,{tag:'button',cls:[UI.sel.has(c.id)?'sel':'',UI.hint.has(c.id)?'hint':'',c.id===g.takenId?'taken':'',c.id===g.drawnId?'drawn':''].join(' ')})).join('')}</div>
   <div class="actions">
     <button class="btn" data-act="stage" ${canGroup?'':'disabled'}>Grup yap</button>
     <button class="btn primary" data-act="open" ${canGroup&&staged.length?'':'disabled'}>${isFinal()?'Elden bit':(meP().opened?'Yeni grubu aç':'Yere aç')}</button>

@@ -25,6 +25,10 @@ Sunucu açılınca iki adres yazar:
 Oda sahibi buradan süren oyunu bitirip lobiye dönebilir ya da **Mevcut oturumu sonlandır** ile odayı herkes için kapatabilir.
 Diğer oyuncular buradan odadan ayrılabilir; oyun sürüyorsa yerine bilgisayar oynar.
 
+Bu tur çektiğin kartın altında **deste** ya da **yerden** yazar.
+Bir kart seçince işlenebileceği perlerin altında kartın nereye gideceği yazar (**◀ Başına**, **Sonuna ▶**, **Küte ekle**, **Jokeri al**).
+Biri kart işleyince yerdeki kart parlar, altında kimin hangi kartı eklediği görünür; kayıtta da hangi perin hangi ucuna işlendiği yazar.
+
 Bağlantısı kopan oyuncu sayfayı yeniden açınca kaldığı yerden devam eder.
 Uzun süre dönmezse oda sahibi onu **Bota devret** ile bilgisayara bırakabilir. Oyuncu geri gelince kontrolü geri alır.
 

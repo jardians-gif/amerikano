@@ -41,7 +41,7 @@ function view(room,token){
   if(!S) return v;
   const me=S.players.findIndex(p=>p.token===token);
   v.game={me,handIdx:S.handIdx,firstHand:S.firstHand,cur:S.cur,phase:S.phase,turnsTaken:S.turnsTaken,
-    takenId:S.cur===me?S.takenId:null,stock:S.stock.length,discardTop:S.discard[S.discard.length-1]||null,
+    takenId:S.cur===me?S.takenId:null,drawnId:S.cur===me?S.drawnId:null,hl:S.hl||null,stock:S.stock.length,discardTop:S.discard[S.discard.length-1]||null,
     melds:S.melds,log:S.log.slice(0,40),result:S.result,gameOver:S.gameOver,jokerIsle:S.cfg.jokerIsle,
     kasa:S.kasa||0,pen:S.pen||[],final:S.final||null,
     claim:S.claim?{cardId:S.claim.cardId,from:S.claim.from,left:Math.max(0,S.claim.until-Date.now()),dec:S.claim.dec}:null,
